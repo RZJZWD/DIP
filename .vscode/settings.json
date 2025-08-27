@@ -1,0 +1,12 @@
+{
+    "files.associations": {
+        "img.h": "c",
+        "dip_def.h": "c",
+        "rcimg.h": "c",
+        "rc16bitgrayimg.h": "c",
+        "rcbinaryimg.h": "c",
+        "stdlib.h": "c",
+        "stdbool.h": "c",
+        "stdint.h": "c"
+    }
+}
