@@ -165,9 +165,8 @@ void init_gray_lut(void);
  * @return 转换成功返回img_true，失败返回img_false
  */
 img_bool gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array);
-/***************************灰度转RGB*************************************/
 
-/*****************点运算****************/
+/*****************点运算颜色转换****************/
 /**
  * @brief RGB565转灰度，图像宽高需一致
  * @param rgbImg    rgb565图像
@@ -206,7 +205,20 @@ img_bool yuv422_to_rgb565(Img_t *yuvImg, Img_t *rgbImg);
  * @return img_bool 转换成功返回img_true，失败返回 img_false
  */
 img_bool yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg);
+/*****************点运算图像去噪****************/
 
+/**
+ * @brief 为灰度图添加椒盐噪声
+ * @param grayImg  灰度图像
+ * @param salt_prob  盐（白色）噪声概率
+ * @param pepper_prob  椒（黑色）噪声概率
+ * @return img_bool 处理成功返回
+ */
+img_bool addSaltPepperNoise(Img_t *grayImg, double salt_prob,
+                            double pepper_prob);
+
+img_bool medianFilter(Img_t *grayImg);
+img_bool medianFilter_Fast(Img_t *grayImg);
 /*****************形态学运算****************/
 
 #ifdef __cplusplus

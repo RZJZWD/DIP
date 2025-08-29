@@ -28,37 +28,27 @@ int main(int argc, char *argv[]) {
 
     printf("rgbImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
            rgbImg.img, rgbImg.stride, rgbImg.width, rgbImg.height);
-    LCD_DrawImage((uint16_t *)rgbImg.img, WIDTH, HEIGHT, 20, 20);
     LCD_Refresh();
-    // Img_t grayImg =
-    //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
-    // rgb565_to_gray(&rgbImg, &grayImg);
-    // // 释放rgb图像
-    // printf("grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
-    //        grayImg.img, grayImg.stride, grayImg.width, grayImg.height);
-
-    // LCD_DrawGrayscaleImage((uint8_t *)grayImg.img, grayImg.width,
-    //                        grayImg.height, 40, 40);
-    // Img_t binImg = createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_BIN,
-    // ALIGNMENT); gray_to_bin(&grayImg, &binImg, 64, IMG_NOINVERT);
-    // LCD_DrawBinaryImageStride_8Bit(binImg.img, binImg.width - 160,
-    //                                binImg.height - 80, binImg.stride, 20,
-    //                                300);
-    // LCD_Refresh();
-
-    Img_t yuv422Img =
-        createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_YUYV, ALIGNMENT);
-    printf("yuv422Img info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
-           yuv422Img.img, yuv422Img.stride, yuv422Img.width, yuv422Img.height);
-    rgb565_to_yuv422(&rgbImg, &yuv422Img);
-    Img_t yuv2grayImg =
+    Img_t grayImg =
         createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
-    printf("yuv2grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
-           yuv2grayImg.img, yuv2grayImg.stride, yuv2grayImg.width,
-           yuv2grayImg.height);
-    yuv422_to_gray(&yuv422Img, &yuv2grayImg);
-    LCD_DrawGrayscaleImage(yuv2grayImg.img, WIDTH, HEIGHT, 20, 300);
+    rgb565_to_gray(&rgbImg, &grayImg);
+    // 释放rgb图像
+    img_free(&rgbImg);
+    printf("grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
+           grayImg.img, grayImg.stride, grayImg.width, grayImg.height);
+    addSaltPepperNoise(&grayImg, 0.01, 0.01);
+    LCD_DrawGrayscaleImageStride(grayImg.img, grayImg.width, grayImg.height,
+                                 grayImg.stride, 40, 40);
     LCD_Refresh();
+
+    Img_t grayImg2 =
+        createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
+    img_memcpy(&grayImg2, &grayImg, 0);
+    medianFilter(&grayImg2);
+    LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width, grayImg2.height,
+                                 grayImg2.stride, 40, 300);
+    LCD_Refresh();
+
     // 事件循环
     LCD_Event event;
     bool running = true;
