@@ -5,8 +5,7 @@
 extern "C" {
 #endif
 
-#include "DIP_def.h"
-#include "DIP_util.h"
+#include "DIP_type.h"
 #include <stdint.h>
 /**
  * @brief 初始化DIP需要初始化的大小

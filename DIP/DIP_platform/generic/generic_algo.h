@@ -1,0 +1,67 @@
+#ifndef _GENERIC_ALGO_H_
+#define _GENERIC_ALGO_H_
+
+#include "DIP_type.h"
+/**
+ * @brief 将8位灰度图像转换为RGB565格式的目标数组
+ * @param grayImg   输入灰度图像 (GRAY8格式)
+ * @param rgb565Array 目标RGB565数组 (需预先分配足够空间)
+ * @return 转换成功返回img_true，失败返回img_false
+ */
+img_bool G_gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array);
+
+/*****************点运算颜色转换****************/
+/**
+ * @brief RGB565转灰度，图像宽高需一致
+ * @param rgbImg    rgb565图像
+ * @param grayImg   灰度图像
+ * @return 转换成功返回img_true，失败返回 img_false
+ */
+img_bool G_rgb565_to_gray(Img_t *rgbImg, Img_t *grayImg);
+/**
+ * @brief 灰度转二值图像，二值图像8bit/pixel
+ * @param grayImg 灰度图像
+ * @param binImg 二值图像
+ * @param threshold 阈值
+ * @param isInvert 是否反转颜色，IMG_NOINVERT不翻转, IMG_INVERT反转
+ * @return 转换成功返回img_true，失败返回 img_false
+ */
+img_bool G_gray_to_bin(Img_t *grayImg, Img_t *binImg, uint8_t threshold,
+                       colorInvert isInvert);
+/**
+ * @brief rgb565转yuv422格式，yuv422——YUYV
+ * @param rgbImg rgb图
+ * @param yuvImg yuv422图
+ * @return img_bool 转换成功返回img_true，否则返回img_false
+ */
+img_bool G_rgb565_to_yuv422(Img_t *rgbImg, Img_t *yuvImg);
+/**
+ * @brief yuv转rgb565，内部采用位移操作所以精度有一点的损失
+ * @param yuvImg  yuv422图
+ * @param rgbImg  rgb图
+ * @return img_bool 转换成功返回img_true，失败返回 img_false
+ */
+img_bool G_yuv422_to_rgb565(Img_t *yuvImg, Img_t *rgbImg);
+/**
+ * @brief yuv422转灰度，通过提取Y分量实现
+ * @param yuvImg  yuv422图
+ * @param grayImg  灰度图
+ * @return img_bool 转换成功返回img_true，失败返回 img_false
+ */
+img_bool G_yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg);
+/*****************点运算图像去噪****************/
+
+/**
+ * @brief 为灰度图添加椒盐噪声
+ * @param grayImg  灰度图像
+ * @param salt_prob  盐（白色）噪声概率
+ * @param pepper_prob  椒（黑色）噪声概率
+ * @return img_bool 处理成功返回
+ */
+img_bool G_addSaltPepperNoise(Img_t *grayImg, double salt_prob,
+                              double pepper_prob);
+
+img_bool G_medianFilter(Img_t *grayImg);
+img_bool G_medianFilter_Fast(Img_t *grayImg);
+
+#endif //_GENERIC_ALGO_H_

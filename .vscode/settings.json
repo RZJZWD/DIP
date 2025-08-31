@@ -7,6 +7,13 @@
         "rcbinaryimg.h": "c",
         "stdlib.h": "c",
         "stdbool.h": "c",
-        "stdint.h": "c"
+        "stdint.h": "c",
+        "dip_algorithms.h": "c",
+        "string.h": "c",
+        "dip_utils.h": "c",
+        "intrin.h": "c",
+        "generic_algo.h": "c",
+        "dip_type.h": "c",
+        "dip.h": "c"
     }
 }
