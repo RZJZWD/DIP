@@ -10,23 +10,23 @@ SRCS = main.c \
 	lcd_simulator.c \
 	../DIP/DIP_include/DIP.c \
 	../DIP/DIP_core/utils/DIP_utils.c \
-	../DIP/DIP_core/algorithms/DIP_convert.c \
-	../DIP/DIP_core/algorithms/DIP_filter.c \
-	../DIP/DIP_platform/generic/generic_convert.c \
-	../DIP/DIP_platform/generic/generic_filter.c
+	../DIP/DIP_core/algorithms/DIP_algorithms.c \
+	../DIP/DIP_platform/generic/generic_algo.c
 	
 OBJS = $(addprefix build/,$(notdir $(SRCS:.c=.o)))
 
 # Include paths (can be extended with INCLUDES += -Ipath)
 INCLUDES = -I. \
 	-I../DIP \
-	-I../DIP/DIP_include \
-	-I../DIP/DIP_core/utils \
 	-I../DIP/DIP_core \
-	-I../DIP/DIP_platform/generic \
-	-Iwindows \
+	-I../DIP/DIP_core/utils \
 	-I../DIP/DIP_core/algorithms \
-	-I../DIP/DIP_core/utils
+	-I../DIP/DIP_platform/generic \
+	-I../DIP/DIP_include \
+	-Iwindows 
+	
+	
+	
 
 # Target executable
 TARGET = lcd_simulator.exe

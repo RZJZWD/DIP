@@ -41,24 +41,26 @@ int main(int argc, char *argv[]) {
     // LCD_DrawImage(rgbImg2.img, rgbImg2.width, rgbImg2.height, 20, 300);
     // LCD_Refresh();
 
-    // Img_t grayImg =
-    //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
-    // rgb565_to_gray(&rgbImg, &grayImg);
-    // // 释放rgb图像
-    // img_free(&rgbImg);
-    // printf("grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
-    //        grayImg.img, grayImg.stride, grayImg.width, grayImg.height);
-    // addSaltPepperNoise(&grayImg, 0.01, 0.01);
-    // LCD_DrawGrayscaleImageStride(grayImg.img, grayImg.width, grayImg.height,
-    //                              grayImg.stride, 40, 40);
-    // LCD_Refresh();
+    Img_t grayImg =
+        createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
+    rgb565_to_gray(&rgbImg, &grayImg);
+    // 释放rgb图像
+    img_free(&rgbImg);
+    printf("grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
+           grayImg.img, grayImg.stride, grayImg.width, grayImg.height);
+    addSaltPepperNoise(&grayImg, 0.01, 0.01);
+    LCD_DrawGrayscaleImageStride(grayImg.img, grayImg.width, grayImg.height,
+                                 grayImg.stride, 40, 40);
+    LCD_Refresh();
     // Img_t grayImg2 =
     //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
     // img_memcpy(&grayImg2, &grayImg, 0);
+    Img_t grayImg2 =
+        creatRoiImg(&grayImg, 0, 0, WIDTH / 2, HEIGHT / 2, ALIGNMENT);
     // medianFilter(&grayImg2);
-    // LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width,
-    // grayImg2.height,
-    //                              grayImg2.stride, 40, 300);
+    medianFilter_Fast(&grayImg2);
+    LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width, grayImg2.height,
+                                 grayImg2.stride, 40, 200);
     LCD_Refresh();
 
     // 事件循环

@@ -112,12 +112,13 @@ Img_t openRoiWindow(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
  * @return img_t对象
  */
 Img_t creatRoiImg(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
-                  uint16_t height);
+                  uint16_t height, size_t alignment);
 /**
  * @brief 检查图像参数结构体，颜色，图像指针合法性
  * @param img 图像对象
  * @param PixelFormat 颜色格式，设置为0则是不检查颜色
  * @param isCheckData 是否检查图像数据指针
+ * @param alignment 图像对齐字节，建议与原图保持一致
  * @return
  */
 
@@ -132,7 +133,7 @@ util_ErrorCode util_getErrCode(void);
  * @brief 设置错误输出函数
  * @param func 函数
  */
-void img_setErrorOutput(util_ErrorOutputFunc func);
+void util_setErrorOutput(util_ErrorOutputFunc func);
 /**
  * @brief 默认错误输出函数，printf方式
  * @param error 错误码
@@ -147,31 +148,72 @@ void util_defaultErrorOutput(char *file, int line, util_ErrorCode errorCode,
  * @param isCheckData 是否检查图像数据指针
  * @return 合法返回img_true，不合法返回img_false
  */
-img_bool img_paramsIsValidate(const Img_t *img, PixelFormat PixelFormat,
-                              img_bool isCheckData);
+img_bool img_paramsCheck(const Img_t *img, PixelFormat PixelFormat,
+                         img_bool isCheckData);
 /**
  * @brief 检查图像宽高是否一致
  * @param img1 图一结构体
  * @param img2 图二结构体
- * @return
+ * @return 合法返回img_true，不合法返回img_false
  */
-img_bool img_sizeIsEqual(const Img_t *img1, const Img_t *img2);
+img_bool img_sizeIsEqualCheck(const Img_t *img1, const Img_t *img2);
 /**
  * @brief 检查图像颜色格式是否一致
  * @param img1 图一结构体
  * @param img2 图二结构体
- * @return
+ * @return 合法返回img_true，不合法返回img_false
  */
-img_bool img_formatIsEqual(const Img_t *img1, const Img_t *img2);
+img_bool img_formatIsEqualCheck(const Img_t *img1, const Img_t *img2);
 
 /************创建颜色查表***********/
-extern uint16_t gray_lut[256];
-// gray_lut是否初始化
-extern img_bool gray_lut_initialized;
+extern uint16_t rgb565_to_gray_lut[256];
+// rgb565_to_gray_lut是否初始化
+extern img_bool rgb565_to_gray_lut_initialized;
 /**
  * @brief 初始化灰度映射RGB565表
  */
-void init_gray_lut(void);
+void init_rgb565_to_gray_Lut(void);
+
+/************统计*******************/
+
+/**
+ * @brief 计算灰度直方图
+ * @param grayImg 灰度图
+ * @param his 存储灰度直方图数据的数组
+ * @param his_size 灰度直方图大小，sizeof(his)
+ * @return img_bool 成功返回img_true
+ */
+img_bool img_calcGrayHistogram(Img_t *grayImg, uint8_t *his, size_t his_size);
+
+/**
+ * @brief 获取window_size大小的窗内指定位置像素，边界使用镜像处理
+ * @param img 图像结构体
+ * @param center_x 待处理像素的x坐标
+ * @param center_y 待处理像素的y坐标
+ * @param window_size 窗大小，3x3窗口传入3，5x5窗口传入5
+ * @param window 保存窗内像素的数组，大小一定要符合window_size
+ * @return img_bool 成功返回img_true
+ */
+img_bool extract_window(Img_t *img, int center_x, int center_y, int window_size,
+                        uint8_t *window);
+
+/***************算法工具*************** */
+
+/**
+ * @brief 快速选择第k大的元素，lomuto划分
+ * @param arr 数组
+ * @param left 左边界
+ * @param right 右边界
+ * @param k
+ * @return uint8_t
+ */
+uint8_t quickSelectTopK(uint8_t arr[], int left, int right, int k);
+
+/**
+ * @brief 3x3排序网络
+ * @param arr 传入数组并排序
+ */
+void sorting_network_9(uint8_t arr[9]);
 
 #ifdef __cplusplus
 }

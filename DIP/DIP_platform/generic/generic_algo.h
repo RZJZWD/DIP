@@ -2,6 +2,9 @@
 #define _GENERIC_ALGO_H_
 
 #include "DIP_type.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
 /**
  * @brief 将8位灰度图像转换为RGB565格式的目标数组
  * @param grayImg   输入灰度图像 (GRAY8格式)
@@ -49,6 +52,7 @@ img_bool G_yuv422_to_rgb565(Img_t *yuvImg, Img_t *rgbImg);
  * @return img_bool 转换成功返回img_true，失败返回 img_false
  */
 img_bool G_yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg);
+
 /*****************点运算图像去噪****************/
 
 /**
@@ -61,7 +65,21 @@ img_bool G_yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg);
 img_bool G_addSaltPepperNoise(Img_t *grayImg, double salt_prob,
                               double pepper_prob);
 
+/**
+ * @brief 中值滤波，3x3矩阵，快速选择算法，边界镜像处理
+ * @param grayImg 灰度图
+ * @return img_bool 处理成功返回img_true
+ */
 img_bool G_medianFilter(Img_t *grayImg);
+
+/**
+ * @brief 快速中值滤波，3x3矩阵，排序网络，边界镜像处理
+ * @param grayImg 灰度图
+ * @return img_bool 处理成功返回img_true
+ */
 img_bool G_medianFilter_Fast(Img_t *grayImg);
 
+#ifdef __cplusplus
+}
+#endif
 #endif //_GENERIC_ALGO_H_

@@ -17,7 +17,7 @@ extern "C" {
 /**
  * @brief 初始化灰度映射RGB565表
  */
-void init_gray_lut(void);
+void init_rgb565_to_gray_Lut(void);
 
 /*****************点运算颜色转换****************/
 
@@ -74,12 +74,22 @@ img_bool yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg);
  * @param grayImg  灰度图像
  * @param salt_prob  盐（白色）噪声概率
  * @param pepper_prob  椒（黑色）噪声概率
- * @return img_bool 处理成功返回
+ * @return img_bool 处理成功返回img_true
  */
 img_bool addSaltPepperNoise(Img_t *grayImg, double salt_prob,
                             double pepper_prob);
-
+/**
+ * @brief 中值滤波，3x3矩阵，快速选择算法，边界镜像处理
+ * @param grayImg 灰度图
+ * @return img_bool 处理成功返回img_true
+ */
 img_bool medianFilter(Img_t *grayImg);
+
+/**
+ * @brief 快速中值滤波，3x3矩阵，排序网络，边界镜像处理
+ * @param grayImg 灰度图
+ * @return img_bool 处理成功返回img_true
+ */
 img_bool medianFilter_Fast(Img_t *grayImg);
 /*****************形态学运算****************/
 
