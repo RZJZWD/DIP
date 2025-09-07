@@ -4,8 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// 设置为一般平台
+#if defined(__arm__) || defined(__aarch64__) || defined(__ARM_ARCH)
+#define PLATFORM_ARM
+#else
 #define PLATFORM_GENERIC
+#endif
 
 // 二值颜色
 #define WHITE_BIN 0xFF // 白色
@@ -15,12 +18,13 @@
 typedef bool img_bool;
 #define img_true 1
 #define img_false 0
-// 图像格式定义
+// 图像格式定义，字节/像素
 typedef enum {
-    IMG_FMT_GRAY8 = 1,
-    IMG_FMT_BIN = 1,
-    IMG_FMT_YUYV = 2, // yuv422等同于ycbcr422
-    IMG_FMT_RGB565 = 2
+    IMG_FMT_GRAY8 = 1,  // 1字节/像素
+    IMG_FMT_BIN8 = 1,   // 1字节/像素
+    IMG_FMT_YUYV = 2,   // yuv422等同于ycbcr422，2字节/像素
+    IMG_FMT_RGB565 = 2, // 2字节/像素
+    IMG_FMT_HSV24 = 3   // 3字节/像素
 } PixelFormat;
 // 位图颜色反转
 typedef enum { IMG_NOINVERT = 0, IMG_INVERT = 1 } colorInvert;
@@ -32,6 +36,15 @@ typedef struct {
     size_t stride;      // 步长
     void *img;          // 图像指针
 } Img_t;
+// hsv颜色阈值
+typedef struct {
+    uint8_t h_min; // 色相最小值（0-255，对应0°-360°）
+    uint8_t h_max; // 色相最大值
+    uint8_t s_min; // 饱和度最小值（0-255）
+    uint8_t s_max; // 饱和度最大值
+    uint8_t v_min; // 明度最小值（0-255）
+    uint8_t v_max; // 明度最大值
+} HSV_Threshold;
 
 // 编译器按字节对齐属性
 #if defined(__CC_ARM)

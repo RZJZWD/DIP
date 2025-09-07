@@ -57,7 +57,7 @@ typedef struct {
         } touch;
     };
 } LCD_Event;
-
+uint16_t LCD_GetFreambuffer_value(uint16_t x, uint16_t y);
 /**
  * @brief 初始化LCD模拟器
  *

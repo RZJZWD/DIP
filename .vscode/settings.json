@@ -14,6 +14,9 @@
         "intrin.h": "c",
         "generic_algo.h": "c",
         "dip_type.h": "c",
-        "dip.h": "c"
+        "dip.h": "c",
+        "type_traits": "c",
+        "compare": "c",
+        "rcimg2.h": "c"
     }
 }

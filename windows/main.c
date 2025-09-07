@@ -4,13 +4,127 @@
 #include "RC16bitgrayImg.h"
 #include "RCbinaryImg.h"
 #include "RCimg.h"
+#include "RCimg2.h"
 #include "img.h"
 #include "lcd_simulator.h"
 #include <stdio.h>
 
 #define WIDTH 320
 #define HEIGHT 176
+bool hsv24_print_pixels_to_file(const Img_t *hsvImg, const char *filename) {
+    // -------------------- 输入有效性检查 --------------------
+    if (hsvImg == NULL || filename == NULL) {
+        fprintf(stderr, "错误：输入参数为空！\n");
+        return false;
+    }
+    if (hsvImg->img == NULL) {
+        fprintf(stderr, "错误：图像数据指针为空！\n");
+        return false;
+    }
+    if (hsvImg->width == 0 || hsvImg->height == 0) {
+        fprintf(stderr, "错误：图像宽高无效（width=%u, height=%u）！\n",
+                hsvImg->width, hsvImg->height);
+        return false;
+    }
+    if (hsvImg->stride < hsvImg->width * 3) {
+        fprintf(stderr,
+                "错误：行步长不足（stride=%zu，需要至少 %u×3=%zu 字节）！\n",
+                hsvImg->stride, hsvImg->width, (size_t)hsvImg->width * 3);
+        return false;
+    }
 
+    // -------------------- 打开文件 --------------------
+    FILE *fp = fopen(filename, "w");
+    if (fp == NULL) {
+        perror("错误：文件打开失败"); // 输出系统级错误信息（如权限不足）
+        return false;
+    }
+
+    // -------------------- 遍历图像像素并写入文件 --------------------
+    const uint8_t *hsv_data = (const uint8_t *)hsvImg->img; // 转换为字节指针
+    size_t bytes_per_pixel = 3; // HSV24每像素3字节（H,S,V）
+
+    for (uint16_t y = 0; y < hsvImg->height; y++) {
+        // 计算当前行的起始地址（考虑行步长）
+        const uint8_t *row_start = hsv_data + y * hsvImg->stride;
+
+        for (uint16_t x = 0; x < hsvImg->width; x++) {
+            // 计算当前像素的起始地址（行内偏移）
+            const uint8_t *pixel_start = row_start + x * bytes_per_pixel;
+
+            // 提取H/S/V分量（每个分量占1字节）
+            uint8_t h = pixel_start[0];
+            uint8_t s = pixel_start[1];
+            uint8_t v = pixel_start[2];
+
+            // 格式化写入文件（每行一个像素，H/S/V用空格分隔）
+            fprintf(fp, "x:%u y:%u H:%3d S:%3d V:%3d\n", x, y, h, s, v);
+        }
+    }
+
+    // -------------------- 关闭文件 --------------------
+    fclose(fp);
+    printf("成功：HSV像素信息已写入 %s（共 %u×%u=%u 个像素）\n", filename,
+           hsvImg->width, hsvImg->height,
+           (unsigned int)(hsvImg->width * hsvImg->height));
+    return true;
+}
+bool bin8_print_pixels_to_file(const Img_t *hsvImg, const char *filename) {
+    // -------------------- 输入有效性检查 --------------------
+    if (hsvImg == NULL || filename == NULL) {
+        fprintf(stderr, "错误：输入参数为空！\n");
+        return false;
+    }
+    if (hsvImg->img == NULL) {
+        fprintf(stderr, "错误：图像数据指针为空！\n");
+        return false;
+    }
+    if (hsvImg->width == 0 || hsvImg->height == 0) {
+        fprintf(stderr, "错误：图像宽高无效（width=%u, height=%u）！\n",
+                hsvImg->width, hsvImg->height);
+        return false;
+    }
+    if (hsvImg->stride < hsvImg->width) {
+        fprintf(stderr,
+                "错误：行步长不足（stride=%zu，需要至少 %u×3=%zu 字节）！\n",
+                hsvImg->stride, hsvImg->width, (size_t)hsvImg->width * 3);
+        return false;
+    }
+
+    // -------------------- 打开文件 --------------------
+    FILE *fp = fopen(filename, "w");
+    if (fp == NULL) {
+        perror("错误：文件打开失败"); // 输出系统级错误信息（如权限不足）
+        return false;
+    }
+
+    // -------------------- 遍历图像像素并写入文件 --------------------
+    const uint8_t *hsv_data = (const uint8_t *)hsvImg->img; // 转换为字节指针
+    size_t bytes_per_pixel = 1; // HSV24每像素3字节（H,S,V）
+
+    for (uint16_t y = 0; y < hsvImg->height; y++) {
+        // 计算当前行的起始地址（考虑行步长）
+        const uint8_t *row_start = hsv_data + y * hsvImg->stride;
+
+        for (uint16_t x = 0; x < hsvImg->width; x++) {
+            // 计算当前像素的起始地址（行内偏移）
+            const uint8_t *pixel_start = row_start + x * bytes_per_pixel;
+
+            // 提取H/S/V分量（每个分量占1字节）
+            uint8_t h = pixel_start[0];
+
+            // 格式化写入文件（每行一个像素，H/S/V用空格分隔）
+            fprintf(fp, "x:%u y:%u BIN:%3u\n", x, y, h);
+        }
+    }
+
+    // -------------------- 关闭文件 --------------------
+    fclose(fp);
+    printf("成功：HSV像素信息已写入 %s（共 %u×%u=%u 个像素）\n", filename,
+           hsvImg->width, hsvImg->height,
+           (unsigned int)(hsvImg->width * hsvImg->height));
+    return true;
+}
 int main(int argc, char *argv[]) {
     // 初始化480x480的LCD模拟器
     if (!LCD_Init(480, 480, "单片机LCD模拟器")) {
@@ -19,18 +133,78 @@ int main(int argc, char *argv[]) {
     if (!DIP_Init()) {
         return 1;
     }
+
+    // 绿色阈值示例（适用于正常光照下的纯绿/亮绿）
+    const HSV_Threshold green_threshold = {
+        .h_min = 60,  // 色相下限（覆盖黄绿色）
+        .h_max = 150, // 色相上限（覆盖青绿色）
+        .s_min = 80,  // 饱和下限（允许浅绿）
+        .s_max = 255, // 饱和上限（纯绿色）
+        .v_min = 80,  // 明度下限（允许暗绿）
+        .v_max = 255  // 明度上限（最亮绿色）
+    };
+    const HSV_Threshold yellow_threshold = {
+        .h_min = 30,  // 色相下限（覆盖橙黄）
+        .h_max = 70,  // 色相上限（覆盖浅黄/亮黄）
+        .s_min = 80,  // 饱和下限（允许浅黄）
+        .s_max = 255, // 饱和上限（纯黄色）
+        .v_min = 100, // 明度下限（允许暗黄）
+        .v_max = 255  // 明度上限（最亮黄色）
+    };
+    const HSV_Threshold orange_threshold = {
+        .h_min = 20,  // 色相下限（覆盖接近纯橙的浅橙）
+        .h_max = 28,  // 色相上限（覆盖纯橙，避免偏黄）
+        .s_min = 200, // 饱和下限（排除浅橙/粉橙）
+        .s_max = 255, // 饱和上限（纯橙色）
+        .v_min = 150, // 明度下限（排除暗橙/棕橙）
+        .v_max = 255  // 明度上限（最亮橙色）
+    };
+    const HSV_Threshold red_threshold = {
+        .h_min = 0,   // 色相下限（覆盖纯红）
+        .h_max = 15,  // 色相上限（覆盖橘红）
+        .s_min = 150, // 饱和下限（允许浅粉）
+        .s_max = 255, // 饱和上限（纯红色）
+        .v_min = 100, // 明度下限（允许暗红）
+        .v_max = 255  // 明度上限（最亮红色）
+    };
     // 清屏为白色
     LCD_ClearScreen(WHITE);
     //  绘制文字
     LCD_DrawString(0, 0, "SDL2 LCD Simulator", BLACK, WHITE, FONT_SIZE_16);
 
     // 图像处理
-    Img_t rgbImg = createAlignedImg((void *)gImage_RCimg, WIDTH, HEIGHT,
+    Img_t rgbImg = createAlignedImg((void *)gImage_RCimg2, WIDTH, HEIGHT,
                                     IMG_FMT_RGB565, ALIGNMENT);
 
     printf("rgbImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            rgbImg.img, rgbImg.stride, rgbImg.width, rgbImg.height);
     LCD_DrawImage(rgbImg.img, rgbImg.width, rgbImg.height, 20, 20);
+    Img_t ROIrgbImg =
+        creatRoiImg(&rgbImg, 200, 30, WIDTH / 4, HEIGHT / 4, ALIGNMENT);
+    // // 纯绿色图像
+    // Img_t ROIrgbImg =
+    //     createEmptyAlignedImg(WIDTH / 4, HEIGHT / 4, IMG_FMT_RGB565,
+    //     ALIGNMENT);
+    // img_memset(&ROIrgbImg, 0x23);
+    printf("ROIrgbImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
+           ROIrgbImg.img, ROIrgbImg.stride, ROIrgbImg.width, ROIrgbImg.height);
+    LCD_DrawImage(ROIrgbImg.img, ROIrgbImg.width, ROIrgbImg.height, 20, 200);
+    LCD_Refresh();
+
+    Img_t hsvImg =
+        createEmptyAlignedImg(WIDTH / 4, HEIGHT / 4, IMG_FMT_HSV24, ALIGNMENT);
+    printf("hsvImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
+           hsvImg.img, hsvImg.stride, hsvImg.width, hsvImg.height);
+    rgb565_to_hsv24(&ROIrgbImg, &hsvImg);
+    hsv24_print_pixels_to_file(&hsvImg, "build/hsv_pixels.txt");
+    Img_t hsv2binImg =
+        createEmptyAlignedImg(WIDTH / 4, HEIGHT / 4, IMG_FMT_BIN8, ALIGNMENT);
+    printf("hsv2binImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
+           hsv2binImg.img, hsv2binImg.stride, hsv2binImg.width,
+           hsv2binImg.height);
+    hsv_threshold_segment(&hsvImg, &hsv2binImg, &red_threshold);
+    bin8_print_pixels_to_file(&hsv2binImg, "build/bin8_pixels.txt");
+    LCD_DrawBinaryImage_8Bit(hsv2binImg.img, WIDTH / 4, HEIGHT / 4, 20, 300);
     LCD_Refresh();
     // Img_t yuvImg =
     //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_YUYV, ALIGNMENT);
@@ -41,39 +215,55 @@ int main(int argc, char *argv[]) {
     // LCD_DrawImage(rgbImg2.img, rgbImg2.width, rgbImg2.height, 20, 300);
     // LCD_Refresh();
 
-    Img_t grayImg =
-        createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
-    rgb565_to_gray(&rgbImg, &grayImg);
-    // 释放rgb图像
-    img_free(&rgbImg);
-    printf("grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
-           grayImg.img, grayImg.stride, grayImg.width, grayImg.height);
-    addSaltPepperNoise(&grayImg, 0.01, 0.01);
-    LCD_DrawGrayscaleImageStride(grayImg.img, grayImg.width, grayImg.height,
-                                 grayImg.stride, 40, 40);
-    LCD_Refresh();
-    // Img_t grayImg2 =
+    // Img_t grayImg =
     //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
-    // img_memcpy(&grayImg2, &grayImg, 0);
-    Img_t grayImg2 =
-        creatRoiImg(&grayImg, 0, 0, WIDTH / 2, HEIGHT / 2, ALIGNMENT);
+    // rgb565_to_gray(&rgbImg, &grayImg);
+    // // 释放rgb图像
+    // img_free(&rgbImg);
+    // printf("grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
+    //        grayImg.img, grayImg.stride, grayImg.width, grayImg.height);
+    // // add_salt_pepper_noise(&grayImg, 0.01, 0.01);
+    // LCD_DrawGrayscaleImageStride(grayImg.img, grayImg.width, grayImg.height,
+    //                              grayImg.stride, 40, 30);
+    // LCD_Refresh();
+
+    // // Img_t grayImg2 =
+    // //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
+    // // img_memcpy(&grayImg2, &grayImg, 0);
+    // Img_t grayImg2 = creatRoiImg(&grayImg, 0, 0, WIDTH, HEIGHT, ALIGNMENT);
+    // // gray_transform_linear(&grayImg2, 220, 50);
+    // gray_transform_log(&grayImg2, 0.3);
+    // LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width,
+    // grayImg2.height,
+    //                              grayImg2.stride, 40, 30);
+    // LCD_Refresh();
+    // // gray_transform_equalizeHist(&grayImg2);
+    // gray_transform_equalizeHist_f(&grayImg2);
+    // LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width,
+    // grayImg2.height,
+    //                              grayImg2.stride, 40, 300);
     // medianFilter(&grayImg2);
-    medianFilter_Fast(&grayImg2);
-    LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width, grayImg2.height,
-                                 grayImg2.stride, 40, 200);
+    // medianFilter_SortNet(&grayImg2);
+    // meanFilter(&grayImg2);
     LCD_Refresh();
 
     // 事件循环
     LCD_Event event;
     bool running = true;
-    printf("press \"ESC\" to exit is app");
+    printf("press \"ESC\" to exit is app\n");
     while (running) {
         while (LCD_PollEvent(&event)) {
             if (event.type == LCD_EVENT_QUIT ||
                 (event.type == LCD_EVENT_KEY && event.key == SDLK_ESCAPE)) {
                 running = false;
             } else if (event.type == LCD_EVENT_TOUCH) {
-                printf("touch: x:%d, y:%d\n", event.touch.x, event.touch.y);
+                printf("touch: x:%d, y:%d ", event.touch.x, event.touch.y);
+                uint16_t rgb =
+                    LCD_GetFreambuffer_value(event.touch.x, event.touch.y);
+                uint8_t r0_8 = util_rgb_convert_5_to_8((rgb >> 11) & 0x1F);
+                uint8_t g0_8 = util_rgb_convert_6_to_8((rgb >> 5) & 0x3F);
+                uint8_t b0_8 = util_rgb_convert_5_to_8(rgb & 0x1F);
+                printf(" rgb:0x%02X r:%u g:%u b:%u\n", rgb, r0_8, g0_8, b0_8);
             }
         }
         SDL_Delay(10);

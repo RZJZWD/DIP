@@ -5,6 +5,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/*****************点运算颜色转换****************/
 /**
  * @brief 将8位灰度图像转换为RGB565格式的目标数组
  * @param grayImg   输入灰度图像 (GRAY8格式)
@@ -13,7 +15,6 @@ extern "C" {
  */
 img_bool G_gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array);
 
-/*****************点运算颜色转换****************/
 /**
  * @brief RGB565转灰度，图像宽高需一致
  * @param rgbImg    rgb565图像
@@ -53,7 +54,23 @@ img_bool G_yuv422_to_rgb565(Img_t *yuvImg, Img_t *rgbImg);
  */
 img_bool G_yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg);
 
-/*****************点运算图像去噪****************/
+/**
+ * @brief rgb565转hsv24格式
+ * @param rgbImg rgb565图
+ * @param hsvImg hsv图
+ * @return img_bool
+ */
+img_bool G_rgb565_to_hsv24(Img_t *rgbImg, Img_t *hsvImg);
+// /**
+//  * @brief hsv24转gb565格式
+//  * @param rgbImg rgb565图
+//  * @param hsvImg hsv图
+//  * @return img_bool
+//  */
+// img_bool G_hsv24_to_rgb565(Img_t *rgbImg, Img_t *hsvImg);
+/*****************点运算颜色转换****************/
+
+/*****************点运算图像平滑****************/
 
 /**
  * @brief 为灰度图添加椒盐噪声
@@ -62,8 +79,8 @@ img_bool G_yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg);
  * @param pepper_prob  椒（黑色）噪声概率
  * @return img_bool 处理成功返回
  */
-img_bool G_addSaltPepperNoise(Img_t *grayImg, double salt_prob,
-                              double pepper_prob);
+img_bool G_add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
+                                 double pepper_prob);
 
 /**
  * @brief 中值滤波，3x3矩阵，快速选择算法，边界镜像处理
@@ -77,7 +94,69 @@ img_bool G_medianFilter(Img_t *grayImg);
  * @param grayImg 灰度图
  * @return img_bool 处理成功返回img_true
  */
-img_bool G_medianFilter_Fast(Img_t *grayImg);
+img_bool G_medianFilter_SortNet(Img_t *grayImg);
+
+/**
+ * @brief 均值滤波
+ * @param grayImg 灰度图
+ * @return img_bool 处理成功返回img_true
+ */
+img_bool G_meanFilter(Img_t *grayImg);
+/*****************点运算图像平滑****************/
+
+/*****************点运算灰度变换****************/
+
+/**
+ * @brief 灰度线性变换
+ * @param grayImg 灰度图像
+ * @param targetMax 目标最大灰度值
+ * @param targetMin 目标最小灰度值
+ * @return img_bool
+ */
+img_bool G_gray_transform_linear(Img_t *grayImg, uint8_t targetMax,
+                                 uint8_t targetMin);
+/**
+ * @brief 对数变换
+ * @param grayImg 灰度图像
+ * @param c 缩放常数（通常取 1.0 / log(1 + 255)）输入0则是使用查表计算c=1
+
+ * @return img_bool
+ */
+img_bool G_gray_transform_log(Img_t *grayImg, double c);
+/**
+ * @brief 直方图均衡化变换
+ * @param grayImg 灰度图
+ * @return img_bool
+ */
+img_bool G_gray_transform_equalizeHist(Img_t *grayImg);
+/**
+ * @brief 直方图均衡化变换
+ * @param grayImg 灰度图
+ * @return img_bool
+ */
+img_bool G_gray_transform_equalizeHist_f(Img_t *grayImg);
+/*****************点运算灰度变换****************/
+
+/*****************形态学运算********************/
+
+/*****************形态学运算********************/
+
+/*****************HSV颜色识别********************/
+
+/**
+ * @brief hsv阈值分割，目标像素白，背景像素黑
+ * @param hsvImg hsv图像
+ * @param binImg 二值图像
+ * @param threshold hsv阈值
+ * @return img_bool
+ */
+img_bool G_hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
+                                 HSV_Threshold *threshold);
+/*****************HSV颜色识别********************/
+
+/*****************阈值分割计算******************/
+
+/*****************阈值分割计算******************/
 
 #ifdef __cplusplus
 }

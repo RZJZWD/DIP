@@ -9,8 +9,10 @@ extern "C" {
 #include "DIP_type.h"
 #include <stdbool.h>
 
-// 检查是否对齐 align必须是2的幂次
-#define IS_ALIGNED(ptr, align) (((uintptr_t)(ptr) & ((align) - 1)) == 0)
+// 检查指针是否对齐 align必须是2的幂次
+#define IS_ALIGNED_PTR(ptr, align) (((uintptr_t)(ptr) & ((align) - 1)) == 0)
+// 检查参数n是否是align的倍数
+#define IS_ALIGNED(n, align) (((n) & ((align) - 1)) == 0)
 // 检查是否为2的幂次
 #define IS_POWER_OF_TWO(n) ((n & (n - 1)) == 0)
 // 校验函数错误码
@@ -21,7 +23,8 @@ typedef enum {
     ERR_IMG_FORMAT = 3, // 图像颜色格式错误
     ERR_IMG_SIZE = 4,   // 图像尺寸错误
     ERR_IMG_ROI = 5,    // ROI错误
-    ERR_IMG_ALL,        // 总错误数
+    // ERR_IMG_HSV_THRESHOLD = 6, // hsv阈值错误
+    ERR_IMG_ALL, // 总错误数
 } util_ErrorCode;
 
 extern char *utilErrorMsg[];
@@ -123,6 +126,7 @@ Img_t creatRoiImg(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
  */
 
 /*************错误信息处理************/
+
 /**
  * @brief 返回上一次的错误码
  * @param NULL
@@ -164,15 +168,38 @@ img_bool img_sizeIsEqualCheck(const Img_t *img1, const Img_t *img2);
  * @return 合法返回img_true，不合法返回img_false
  */
 img_bool img_formatIsEqualCheck(const Img_t *img1, const Img_t *img2);
+// /**
+//  * @brief 检查hsv阈值参数是否在范围内
+//  * @param threshold hsv阈值
+//  * @return img_bool
+//  */
+// img_bool img_hsvThresholdCheck(HSV_Threshold *threshold);
 
 /************创建颜色查表***********/
-extern uint16_t rgb565_to_gray_lut[256];
-// rgb565_to_gray_lut是否初始化
-extern img_bool rgb565_to_gray_lut_initialized;
+
+// 灰度映射rgb查表
+extern uint16_t gray_to_rgb565_lut[256];
+/**
+ * @brief 查询gray_to_rgb565_lut_initialized变量
+ * @return img_bool 已初始化返回img_true
+ */
+img_bool is_gray_to_rgb565_lut_initialized(void);
 /**
  * @brief 初始化灰度映射RGB565表
  */
 void init_rgb565_to_gray_Lut(void);
+
+// 对数变换查找表c=1
+extern uint8_t log_lut[256];
+/**
+ * @brief 查询log_lut_initialized变量
+ * @return img_bool 已初始化返回img_true
+ */
+img_bool is_log_lut_initialized(void);
+/**
+ * @brief 初始化对数变换查找表（LUT）缩放常数c=1
+ */
+void init_log_lut(void);
 
 /************统计*******************/
 
@@ -180,10 +207,10 @@ void init_rgb565_to_gray_Lut(void);
  * @brief 计算灰度直方图
  * @param grayImg 灰度图
  * @param his 存储灰度直方图数据的数组
- * @param his_size 灰度直方图大小，sizeof(his)
+ * @param his_size 灰度直方图大小，sizeof(his) / sizeof(his[0])
  * @return img_bool 成功返回img_true
  */
-img_bool img_calcGrayHistogram(Img_t *grayImg, uint8_t *his, size_t his_size);
+img_bool img_getGrayHistogram(Img_t *grayImg, uint32_t *his, size_t his_size);
 
 /**
  * @brief 获取window_size大小的窗内指定位置像素，边界使用镜像处理
@@ -194,11 +221,45 @@ img_bool img_calcGrayHistogram(Img_t *grayImg, uint8_t *his, size_t his_size);
  * @param window 保存窗内像素的数组，大小一定要符合window_size
  * @return img_bool 成功返回img_true
  */
-img_bool extract_window(Img_t *img, int center_x, int center_y, int window_size,
-                        uint8_t *window);
+img_bool img_extract_window(Img_t *img, int center_x, int center_y,
+                            int window_size, uint8_t *window);
 
+/**
+ * @brief 获取灰度图的灰度范围
+ * @param grayImg 灰度图
+ * @param max 存储灰度最大值
+ * @param min 存储灰度最小值
+ * @return * uint8_t
+ */
+img_bool img_get_gray_scope(Img_t *grayImg, uint8_t *max, uint8_t *min);
+/**
+ * @brief
+ * 计算未归一化的灰度累积像素数，32位存储，使用时请手动归一化到概率，适合小图像
+ * @param grayImg 灰度图
+ * @param CDFarr cdf数组，u32位，适用于大部分图像大小
+ * @param CDFarr_size cdf长度，一般与灰度级数相同 sizeof(U32_CDF) /
+ * sizeof(U32_CDF[0])
+ * @return img_bool
+ */
+img_bool img_calc_gary_NoNorm_CDF(Img_t *grayImg, uint32_t *CDFarr,
+                                  size_t CDFarr_size);
+/**
+ * @brief 计算归一化的灰度累积像素数
+ * @param grayImg 灰度图
+ * @param CDFarr cdf数组，浮点数
+ * @param CDFarr_size cdf长度，一般与灰度级数相同 sizeof(CDF) /
+ * sizeof(CDF[0])
+ * @return img_bool
+ */
+img_bool img_calc_gary_CDF(Img_t *grayImg, float *CDFarr, size_t CDFarr_size);
 /***************算法工具*************** */
 
+/**
+ * @brief 交换两数组(八位)
+ * @param a 数组a
+ * @param b 数组b
+ */
+void utils_swapU8(uint8_t *a, uint8_t *b);
 /**
  * @brief 快速选择第k大的元素，lomuto划分
  * @param arr 数组
@@ -215,6 +276,70 @@ uint8_t quickSelectTopK(uint8_t arr[], int left, int right, int k);
  */
 void sorting_network_9(uint8_t arr[9]);
 
+/***************字节处理工具************/
+// 定义内联函数进行RGB565到RGB888的转换
+/**
+ * @brief rgb5位颜色分量扩展到8位
+ * @param value 分量
+ * @return uint8_t 8位分量
+ */
+uint8_t util_rgb_convert_5_to_8(uint8_t value);
+/**
+ * @brief rgb6位颜色分量扩展到8位
+ * @param value 分量
+ * @return uint8_t 8位分量
+ */
+uint8_t util_rgb_convert_6_to_8(uint8_t value);
+
+/**
+ * @brief rgb8位颜色分量缩小到5位
+ * @param value 分量
+ * @return uint8_t 8位分量
+ */
+uint8_t util_rgb_convert_8_to_5(uint8_t value);
+/**
+ * @brief rgb8位颜色分量缩小到6位
+ * @param value 分量
+ * @return uint8_t 8位分量
+ */
+uint8_t util_rgb_convert_8_to_6(uint8_t value);
+/**
+ * @brief 浮点数快速裁剪到0-255范围
+ * @param value 浮点数
+ * @return uint8_t 8位数据
+ */
+uint8_t util_clip_to_8bitF(float value);
+/**
+ * @brief 浮点数快速裁剪到0-255范围
+ * @param value 浮点数
+ * @return uint8_t 8位数据
+ */
+uint8_t util_clip_to_8bitD(double value);
+/**
+ * @brief 整型快速裁剪到0-255范围
+ * @param value 整型
+ * @return uint8_t 8位数据
+ */
+uint8_t util_clip_to_8bit(int value);
+/**
+ * @brief 选出两数中最大的（8位）
+ * @param a 数a
+ * @param b 数b
+ * @return 最大值
+ */
+uint8_t util_max_8bit(uint8_t a, uint8_t b);
+/**
+ * @brief 选出两数中最小的（8位）
+ * @param a 数a
+ * @param b 数b
+ * @return 最小值
+ */
+uint8_t util_min_8bit(uint8_t a, uint8_t b);
+/***************字节处理工具************/
+
+/***************位图压缩****************/
+
+/***************位图压缩****************/
 #ifdef __cplusplus
 }
 #endif

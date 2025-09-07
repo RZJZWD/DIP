@@ -1,5 +1,6 @@
 #include "generic_algo.h"
 #include "DIP_utils.h"
+#include <math.h>
 #include <string.h>
 /*****************点运算颜色转换****************/
 img_bool G_gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array) {
@@ -20,7 +21,7 @@ img_bool G_gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array) {
 
         // 处理当前行
         for (uint16_t x = 0; x < width; x++) {
-            if (rgb565_to_gray_lut_initialized == img_false) {
+            if (is_gray_to_rgb565_lut_initialized() == img_false) {
                 uint8_t gray = gray_row[x];
 
                 const float R_COEF = 31.0f / 255.0f;
@@ -40,7 +41,7 @@ img_bool G_gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array) {
                     (uint16_t)((uint16_t)(r * 255) << 11 |
                                (uint16_t)(g * 255) << 5 | (uint16_t)(b * 255));
             } else {
-                rgb_row[x] = rgb565_to_gray_lut[gray_row[x]];
+                rgb_row[x] = gray_to_rgb565_lut[gray_row[x]];
             }
         }
     }
@@ -51,7 +52,8 @@ img_bool G_gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array) {
 img_bool G_rgb565_to_gray(Img_t *rgbImg, Img_t *grayImg) {
     // 验证参数有效性
     // if (!rgbImg || !grayImg || !rgbImg->img || !grayImg->img ||
-    //     rgbImg->format != IMG_FMT_RGB565 || grayImg->format != IMG_FMT_GRAY8
+    //     rgbImg->format != IMG_FMT_RGB565 || grayImg->format !=
+    //     IMG_FMT_GRAY8
     //     || rgbImg->width != grayImg->width || rgbImg->height !=
     //     grayImg->height) return img_false;
 
@@ -62,13 +64,9 @@ img_bool G_rgb565_to_gray(Img_t *rgbImg, Img_t *grayImg) {
         for (int x = 0; x < rgbImg->width; x++) {
             // 提取RGB565分量 (优化位操作)
             uint16_t pixel = rgb[x];
-            uint8_t r = (pixel >> 11) & 0x1F;
-            uint8_t g = (pixel >> 5) & 0x3F;
-            uint8_t b = pixel & 0x1F;
-            // 扩展到8位范围
-            r = (r << 3) | (r >> 2); // 5->8位: 255/31≈8.22 -> 左移3位+补低位
-            g = (g << 2) | (g >> 4); // 6->8位: 255/63≈4.05 -> 左移2位+补低位
-            b = (b << 3) | (b >> 2); // 5->8位: 同
+            uint8_t r = util_rgb_convert_5_to_8((pixel >> 11) & 0x1F);
+            uint8_t g = util_rgb_convert_6_to_8((pixel >> 5) & 0x3F);
+            uint8_t b = util_rgb_convert_5_to_8(pixel & 0x1F);
             // 灰度公式: Y = 0.299R + 0.587G + 0.114B
             gray[x] = (uint8_t)(0.299f * r + 0.587f * g + 0.114f * b);
         }
@@ -80,9 +78,9 @@ img_bool G_rgb565_to_gray(Img_t *rgbImg, Img_t *grayImg) {
 img_bool G_gray_to_bin(Img_t *grayImg, Img_t *binImg, uint8_t threshold,
                        colorInvert isInvert) {
     // if (!grayImg || !binImg || !grayImg->img || !binImg->img ||
-    //     grayImg->format != IMG_FMT_GRAY8 || binImg->format != IMG_FMT_BIN ||
-    //     grayImg->width != binImg->width || grayImg->height != binImg->height)
-    //     return img_false;
+    //     grayImg->format != IMG_FMT_GRAY8 || binImg->format !=
+    //     IMG_FMT_BIN8 || grayImg->width != binImg->width ||
+    //     grayImg->height != binImg->height) return img_false;
 
     // 大于阈值的前景颜色,小于阈值的背景颜色
     uint8_t fg_value, bg_value;
@@ -106,6 +104,7 @@ img_bool G_gray_to_bin(Img_t *grayImg, Img_t *binImg, uint8_t threshold,
     }
     return img_true;
 }
+
 // 宏定义（RGB到YUV方向，首次出现时注释说明）
 #define RGB_TO_YUV_R_Y_COEFF 0.299f  // R分量对Y的贡献系数（Y = 0.299R + ...）
 #define RGB_TO_YUV_G_Y_COEFF 0.587f  // G分量对Y的贡献系数
@@ -121,7 +120,7 @@ img_bool G_gray_to_bin(Img_t *grayImg, Img_t *binImg, uint8_t threshold,
 #define RGB_SCALE (219.0f / 255.0f)  // Y范围压缩系数（Y = Y * 219/255）
 
 img_bool G_rgb565_to_yuv422(Img_t *rgbImg, Img_t *yuvImg) {
-    // 参数校验（省略，保持与原代码一致）
+    // 参数校验（省略）
 
     uint16_t *rgb = (uint16_t *)rgbImg->img;
     uint8_t *yuv = (uint8_t *)yuvImg->img;
@@ -135,37 +134,35 @@ img_bool G_rgb565_to_yuv422(Img_t *rgbImg, Img_t *yuvImg) {
             uint16_t rgb0 = rgb[x];
             uint16_t rgb1 = rgb[x + 1];
 
-            // 分解为8位分量（R0/G0/B0和R1/G1/B1）
-            uint8_t r0 = (rgb0 >> 11) & 0x1F; // R分量（高位5位）
-            uint8_t g0 = (rgb0 >> 5) & 0x3F;  // G分量（中间6位）
-            uint8_t b0 = rgb0 & 0x1F;         // B分量（低位5位）
-            uint8_t r1 = (rgb1 >> 11) & 0x1F;
-            uint8_t g1 = (rgb1 >> 5) & 0x3F;
-            uint8_t b1 = rgb1 & 0x1F;
+            // 分解为5/6位分量并拓展到8位
+            uint8_t r0_8 = util_rgb_convert_5_to_8((rgb0 >> 11) & 0x1F);
+            uint8_t g0_8 = util_rgb_convert_6_to_8((rgb0 >> 5) & 0x3F);
+            uint8_t b0_8 = util_rgb_convert_5_to_8(rgb0 & 0x1F);
+            uint8_t r1_8 = util_rgb_convert_5_to_8((rgb1 >> 11) & 0x1F);
+            uint8_t g1_8 = util_rgb_convert_6_to_8((rgb1 >> 5) & 0x3F);
+            uint8_t b1_8 = util_rgb_convert_5_to_8(rgb1 & 0x1F);
 
-            // 转换为浮点并还原0-255范围（YUV范围：Y∈[0,255], U/V∈[0,255]）
-            float r0_f = r0 * (255.0f / 31.0f); // R分量范围扩展（5位→8位）
-            float g0_f = g0 * (255.0f / 63.0f); // G分量范围扩展（6位→8位）
-            float b0_f = b0 * (255.0f / 31.0f);
-            float r1_f = r1 * (255.0f / 31.0f);
-            float g1_f = g1 * (255.0f / 63.0f);
-            float b1_f = b1 * (255.0f / 31.0f);
+            // 转换为浮点进行精确的YUV计算（关键部分保持精度）
+            float r0_f = (float)r0_8;
+            float g0_f = (float)g0_8;
+            float b0_f = (float)b0_8;
+            float r1_f = (float)r1_8;
+            float g1_f = (float)g1_8;
+            float b1_f = (float)b1_8;
 
-            // 计算YUV分量（BT.601标准）
-            float y0 =
-                r0_f * RGB_TO_YUV_R_Y_COEFF + // Y = 0.299R + 0.587G + 0.114B
-                g0_f * RGB_TO_YUV_G_Y_COEFF + b0_f * RGB_TO_YUV_B_Y_COEFF;
+            // 计算YUV分量（BT.601标准，保持浮点精度）
+            float y0 = r0_f * RGB_TO_YUV_R_Y_COEFF +
+                       g0_f * RGB_TO_YUV_G_Y_COEFF +
+                       b0_f * RGB_TO_YUV_B_Y_COEFF;
+
             float u =
-                (r0_f *
-                     RGB_TO_YUV_U_R_COEFF + // U = -0.147R -0.289G +0.436B +128
-                 g0_f * RGB_TO_YUV_U_G_COEFF +
+                (r0_f * RGB_TO_YUV_U_R_COEFF + g0_f * RGB_TO_YUV_U_G_COEFF +
                  b0_f * RGB_TO_YUV_U_B_COEFF) *
                     RGB_SCALE +
                 RGB_UV_OFFSET;
+
             float v =
-                (r0_f *
-                     RGB_TO_YUV_V_R_COEFF + // V = 0.615R -0.515G -0.100B +128
-                 g0_f * RGB_TO_YUV_V_G_COEFF +
+                (r0_f * RGB_TO_YUV_V_R_COEFF + g0_f * RGB_TO_YUV_V_G_COEFF +
                  b0_f * RGB_TO_YUV_V_B_COEFF) *
                     RGB_SCALE +
                 RGB_UV_OFFSET;
@@ -174,19 +171,19 @@ img_bool G_rgb565_to_yuv422(Img_t *rgbImg, Img_t *yuvImg) {
                        g1_f * RGB_TO_YUV_G_Y_COEFF +
                        b1_f * RGB_TO_YUV_B_Y_COEFF;
 
-            // 裁剪到有效范围（0-255）
-            y0 = y0 < 0 ? 0 : (y0 > 255 ? 255 : y0);
-            u = u < 0 ? 0 : (u > 255 ? 255 : u);
-            v = v < 0 ? 0 : (v > 255 ? 255 : v);
-            y1 = y1 < 0 ? 0 : (y1 > 255 ? 255 : y1);
+            // 使用快速整数裁剪（比浮点条件判断快）
+            uint8_t y0_8 = (uint8_t)(y0 < 0 ? 0 : (y0 > 255 ? 255 : y0));
+            uint8_t u_8 = (uint8_t)(u < 0 ? 0 : (u > 255 ? 255 : u));
+            uint8_t v_8 = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
+            uint8_t y1_8 = (uint8_t)(y1 < 0 ? 0 : (y1 > 255 ? 255 : y1));
 
-            // 转换为8位整数并存储
-            yuv[x * 2 + 0] = (uint8_t)y0; // Y0
-            yuv[x * 2 + 1] = (uint8_t)u;  // U（共享）
-            yuv[x * 2 + 2] = (uint8_t)y1; // Y1
-            yuv[x * 2 + 3] = (uint8_t)v;  // V（共享）
+            // 存储YUV422数据
+            yuv[x * 2 + 0] = y0_8; // Y0
+            yuv[x * 2 + 1] = u_8;  // U（共享）
+            yuv[x * 2 + 2] = y1_8; // Y1
+            yuv[x * 2 + 3] = v_8;  // V（共享）
         }
-        // 步长处理（保持原有逻辑）
+        // 步长处理
         rgb += (rgbImg->stride / sizeof(uint16_t));
         yuv += stride;
     }
@@ -203,7 +200,7 @@ img_bool G_rgb565_to_yuv422(Img_t *rgbImg, Img_t *yuvImg) {
 #define YUV_SCALE (255.0f / 219.0f) // Y范围还原系数（Y = Y * 255/219）
 
 img_bool G_yuv422_to_rgb565(Img_t *yuvImg, Img_t *rgbImg) {
-    // 参数校验（省略，保持与原代码一致）
+    // 参数校验（省略）
 
     uint8_t *yuv = (uint8_t *)yuvImg->img;
     uint16_t *rgb = (uint16_t *)rgbImg->img;
@@ -213,13 +210,17 @@ img_bool G_yuv422_to_rgb565(Img_t *yuvImg, Img_t *rgbImg) {
 
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x += 2) {
-            // 提取YUV422分量（Y0/U/Y1/V）
-            uint8_t Y0 = yuv[x * 2 + 0] - YUV_Y_OFFSET; // 去偏移
-            uint8_t U = yuv[x * 2 + 1] - YUV_UV_OFFSET;
-            uint8_t Y1 = yuv[x * 2 + 2] - YUV_Y_OFFSET;
-            uint8_t V = yuv[x * 2 + 3] - YUV_UV_OFFSET;
+            // 提取YUV422分量并去偏移
+            float Y0 = (float)(yuv[x * 2 + 0]) - YUV_Y_OFFSET;
+            float U = (float)(yuv[x * 2 + 1]) - YUV_UV_OFFSET;
+            float Y1 = (float)(yuv[x * 2 + 2]) - YUV_Y_OFFSET;
+            float V = (float)(yuv[x * 2 + 3]) - YUV_UV_OFFSET;
 
-            // 计算RGB分量（浮点运算）
+            // 应用Y范围还原系数
+            Y0 *= YUV_SCALE;
+            Y1 *= YUV_SCALE;
+
+            // 计算RGB分量（保持浮点精度）
             float r0 = Y0 + V * YUV_TO_RGB_R_V_COEFF;
             float g0 = Y0 - U * YUV_TO_RGB_G_U_COEFF - V * YUV_TO_RGB_G_V_COEFF;
             float b0 = Y0 + U * YUV_TO_RGB_B_U_COEFF;
@@ -228,24 +229,21 @@ img_bool G_yuv422_to_rgb565(Img_t *yuvImg, Img_t *rgbImg) {
             float g1 = Y1 - U * YUV_TO_RGB_G_U_COEFF - V * YUV_TO_RGB_G_V_COEFF;
             float b1 = Y1 + U * YUV_TO_RGB_B_U_COEFF;
 
-            // 裁剪到有效范围（0-255）
-            r0 = r0 < 0 ? 0 : (r0 > 255 ? 255 : r0);
-            g0 = g0 < 0 ? 0 : (g0 > 255 ? 255 : g0);
-            b0 = b0 < 0 ? 0 : (b0 > 255 ? 255 : b0);
-            r1 = r1 < 0 ? 0 : (r1 > 255 ? 255 : r1);
-            g1 = g1 < 0 ? 0 : (g1 > 255 ? 255 : g1);
-            b1 = b1 < 0 ? 0 : (b1 > 255 ? 255 : b1);
+            // // 使用位操作
+            // // 预计算缩放因子（31/255 ≈ 0.12157，63/255 ≈ 0.24706）
+            // // 使用整数乘法和移位替代浮点乘法
+            uint16_t r0_5 = util_rgb_convert_8_to_5(util_clip_to_8bitF(r0));
+            uint16_t g0_6 = util_rgb_convert_8_to_6(util_clip_to_8bitF(g0));
+            uint16_t b0_5 = util_rgb_convert_8_to_5(util_clip_to_8bitF(b0));
 
-            // 转换为RGB565格式（5位R、6位G、5位B）
-            uint16_t r5 = (uint16_t)(r0 * (31.0f / 255.0f) + 0.5f); // 四舍五入
-            uint16_t g6 = (uint16_t)(g0 * (63.0f / 255.0f) + 0.5f);
-            uint16_t b5 = (uint16_t)(b0 * (31.0f / 255.0f) + 0.5f);
-
-            // 写入RGB565数据（高位在前）
-            rgb[x] = (r5 << 11) | (g6 << 5) | b5;     // 像素1
-            rgb[x + 1] = (r5 << 11) | (g6 << 5) | b5; // 像素2（共享UV）
+            uint16_t r1_5 = util_rgb_convert_8_to_5(util_clip_to_8bitF(r1));
+            uint16_t g1_6 = util_rgb_convert_8_to_6(util_clip_to_8bitF(g1));
+            uint16_t b1_5 = util_rgb_convert_8_to_5(util_clip_to_8bitF(b1));
+            // 组合为RGB565格式
+            rgb[x] = (r0_5 << 11) | (g0_6 << 5) | b0_5;
+            rgb[x + 1] = (r1_5 << 11) | (g1_6 << 5) | b1_5;
         }
-        // 步长处理（保持原有逻辑）
+        // 步长处理
         yuv += stride;
         rgb += (rgbImg->stride / sizeof(uint16_t));
     }
@@ -267,10 +265,69 @@ img_bool G_yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg) {
     return img_true;
 }
 
-/*****************点运算图像去噪****************/
+img_bool G_rgb565_to_hsv24(Img_t *rgbImg, Img_t *hsvImg) {
+    uint16_t *rgb = rgbImg->img;
+    uint8_t *hsv = hsvImg->img;
+    const uint16_t width = rgbImg->width;
+    const uint16_t height = rgbImg->height;
+    const size_t rgb_stride = rgbImg->stride;
+    const size_t hsv_stride = hsvImg->stride;
+    for (uint16_t y = 0; y < height; y++) {
+        for (uint16_t x = 0; x < width; x++) {
+            uint16_t pixel = rgb[x];
+            // rgb565拓展到8位
+            uint8_t r = util_rgb_convert_5_to_8((pixel >> 11) & 0x1f);
+            uint8_t g = util_rgb_convert_6_to_8((pixel >> 5) & 0x3f);
+            uint8_t b = util_rgb_convert_5_to_8((pixel) & 0x1f);
+            // 输出调试日志（验证用）
+            uint8_t max = (util_max_8bit(r, util_max_8bit(g, b)));
+            uint8_t min = (util_min_8bit(r, util_min_8bit(g, b)));
+            int16_t delta = (int16_t)max - (int16_t)min; // 转换为有符号避免溢出
 
-img_bool G_addSaltPepperNoise(Img_t *grayImg, double salt_prob,
-                              double pepper_prob) {
+            float h = 0.0f, s = 0.0f;
+
+            if (delta > 0) {
+                // 计算饱和度S（避免浮点除法：S = delta/max →用整数运算优化）
+                // 计算饱和度（四舍五入）
+                if (max != 0) {
+                    s = (float)((delta * 255) + (max / 2)) / max; // 四舍五入
+                }
+                // 计算色相H（修正符号条件）
+                if (max == r) {
+                    h = (float)(g - b) * 60.0f / delta;
+                    if (g < b)
+                        h += 360.0f; // G < B时修正负角度
+                } else if (max == g) {
+                    h = (float)(b - r) * 60.0f / delta + 120.0f;
+                } else { // max == b
+                    h = (float)(r - g) * 60.0f / delta + 240.0f;
+                }
+
+                // 防御性修正H范围（确保0-360°）
+                if (h >= 360.0f)
+                    h -= 360.0f;
+                if (h < 0.0f)
+                    h += 360.0f;
+            }
+
+            // 转换为8位并存储
+            hsv[x * 3] = (uint8_t)(h / 360.0f * 255.0f + 0.5f);
+            hsv[x * 3 + 1] = (uint8_t)(s + 0.5f);
+            hsv[x * 3 + 2] = max; // V直接取原始值
+        }
+        rgb += rgb_stride / rgbImg->format;
+        hsv += hsv_stride;
+    }
+    return img_true;
+}
+
+// img_bool G_hsv24_to_rgb565(Img_t *rgbImg, Img_t *hsvImg);
+/*****************点运算颜色转换****************/
+
+/*****************点运算图像平滑****************/
+
+img_bool G_add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
+                                 double pepper_prob) {
 
     uint8_t *gray = (uint8_t *)grayImg->img;
     for (uint16_t y = 0; y < grayImg->height; y++) {
@@ -281,8 +338,6 @@ img_bool G_addSaltPepperNoise(Img_t *grayImg, double salt_prob,
             } else if (randVal < (salt_prob + pepper_prob)) {
                 gray[x] = BLACK_BIN; // 椒噪声
             }
-            // 保持不变
-            // gray += y * grayImg->stride;
         }
         gray += grayImg->stride;
     }
@@ -299,37 +354,37 @@ img_bool G_medianFilter(Img_t *grayImg) {
     const uint16_t height = grayImg->height;
     const size_t stride = grayImg->stride;
     uint8_t *src = (uint8_t *)grayImg->img;
-    uint8_t *dst = (uint8_t *)malloc(width * height * sizeof(uint8_t));
+    uint8_t *dst = (uint8_t *)malloc(stride * height * sizeof(uint8_t));
     if (!dst) {
         return img_false;
     }
 
     // 定义窗口大小（3x3）
     const int windowSize = 3;
-    const int halfWindow = windowSize / 2;
-
+    const int windowArea = windowSize * windowSize;
     for (uint16_t y = 0; y < height; y++) {
         for (uint16_t x = 0; x < width; x++) {
             // 收集窗口内的像素值
-            uint8_t window[windowSize * windowSize];
+            uint8_t window[windowArea];
 
-            extract_window(grayImg, x, y, windowSize, window);
+            img_extract_window(grayImg, x, y, windowSize, window);
 
             // 使用快速选择算法找到中值
             // 注意：对于3x3窗口，中值是第5大的元素（索引为4）
-            dst[y * width + x] =
-                quickSelectTopK(window, 0, (windowSize * windowSize) - 1,
-                                ((windowSize * windowSize) + 1) / 2);
+            dst[y * stride + x] = quickSelectTopK(window, 0, windowArea - 1,
+                                                  (windowArea + 1) / 2);
         }
     }
 
-    // 将结果复制回原图像
-    memcpy(src, dst, width * height * sizeof(uint8_t));
+    // 将结果复制回原图像，考虑步长
+    for (uint16_t y = 0; y < height; y++) {
+        memcpy(&src[y * stride], &dst[y * stride], width * sizeof(uint8_t));
+    }
     free(dst);
     return img_true;
 }
 
-img_bool G_medianFilter_Fast(Img_t *grayImg) { // 参数有效性检查
+img_bool G_medianFilter_SortNet(Img_t *grayImg) { // 参数有效性检查
     if (!grayImg || !grayImg->img || grayImg->format != IMG_FMT_GRAY8) {
         return img_false;
     }
@@ -338,30 +393,245 @@ img_bool G_medianFilter_Fast(Img_t *grayImg) { // 参数有效性检查
     const uint16_t height = grayImg->height;
     const size_t stride = grayImg->stride;
     uint8_t *src = (uint8_t *)grayImg->img;
-    uint8_t *dst = (uint8_t *)malloc(width * height * sizeof(uint8_t));
+    uint8_t *dst = (uint8_t *)malloc(stride * height * sizeof(uint8_t));
     if (!dst) {
         return img_false;
     }
 
     // 定义窗口大小（3x3）
     const int windowSize = 3;
-    const int halfWindow = windowSize / 2;
-
     for (uint16_t y = 0; y < height; y++) {
         for (uint16_t x = 0; x < width; x++) {
             // 收集窗口内的像素值
             uint8_t window[windowSize * windowSize];
-            extract_window(grayImg, x, y, windowSize, window);
+            img_extract_window(grayImg, x, y, windowSize, window);
 
             // 使用快速选择算法找到中值
             // 注意：对于3x3窗口，中值是第5大的元素（索引为4）
             sorting_network_9(window);
-            dst[y * width + x] = window[4];
+            dst[y * stride + x] = window[4];
         }
     }
 
-    // 将结果复制回原图像
-    memcpy(src, dst, width * height * sizeof(uint8_t));
+    // 将结果复制回原图像，考虑步长
+    for (uint16_t y = 0; y < height; y++) {
+        memcpy(&src[y * stride], &dst[y * stride], width * sizeof(uint8_t));
+    }
     free(dst);
     return img_true;
 }
+
+img_bool G_meanFilter(Img_t *grayImg) {
+    if (!grayImg || !grayImg->img || grayImg->format != IMG_FMT_GRAY8) {
+        return img_false;
+    }
+
+    const uint16_t width = grayImg->width;
+    const uint16_t height = grayImg->height;
+    const size_t stride = grayImg->stride;
+    uint8_t *src = (uint8_t *)grayImg->img;
+    uint8_t *dst = (uint8_t *)malloc(stride * height * sizeof(uint8_t));
+    if (!dst) {
+        return img_false;
+    }
+
+    // 定义窗口大小（3x3）
+    const uint16_t windowSize = 3;
+    const uint16_t windowArea = windowSize * windowSize;
+    for (uint16_t y = 0; y < height; y++) {
+        for (uint16_t x = 0; x < width; x++) {
+            // 收集窗口内的像素值
+            uint8_t window[windowArea];
+            img_extract_window(grayImg, x, y, windowSize, window);
+
+            // 求取窗口内所有像素的均值
+            uint32_t sum;
+            for (uint8_t t = 0; t < windowArea; t++) {
+                sum += window[t];
+            }
+            dst[y * stride + x] = (sum) / windowArea;
+            // 累加值清零
+            sum = 0;
+        }
+    }
+
+    // 将结果复制回原图像，考虑步长
+    for (uint16_t y = 0; y < height; y++) {
+        memcpy(&src[y * stride], &dst[y * stride], width * sizeof(uint8_t));
+    }
+    free(dst);
+    return img_true;
+}
+/*****************点运算图像平滑****************/
+
+/*****************点运算灰度变换****************/
+
+img_bool G_gray_transform_linear(Img_t *grayImg, uint8_t targetMax,
+                                 uint8_t targetMin) {
+
+    /*  f(rawMin，rawMax) g(targetMin，targetMax)
+     *  f原图，g目标图
+     *  g=((targetMax-targetMin)/(rawMax-rawMin)*(f-rawMin))+targetMin
+     */
+
+    if (targetMin > targetMax) {
+        return img_false;
+    }
+    // 计算原图灰度范围
+    uint8_t rawMax, rawMin;
+    uint8_t *gray = grayImg->img;
+    if (!img_get_gray_scope(grayImg, &rawMax, &rawMin)) {
+        return img_false;
+    }
+    if (rawMax == rawMin) {
+        // 所有像素灰度相同，映射到目标范围的中间值（或根据需求调整）
+        uint8_t uniformVal = (targetMax + targetMin) / 2;
+        for (uint16_t y = 0; y < grayImg->height; y++) {
+            for (uint16_t x = 0; x < grayImg->width; x++) {
+                gray[y * grayImg->stride + x] = uniformVal;
+            }
+        }
+        return img_true;
+    }
+
+    float scale =
+        (float)(targetMax - targetMin) / (rawMax - rawMin); // 避免整数除法
+    for (uint16_t y = 0; y < grayImg->height; y++) {
+        for (uint16_t x = 0; x < grayImg->width; x++) {
+            int32_t newGray =
+                (int32_t)((scale * (gray[x] - rawMin)) + targetMin);
+            gray[x] = util_clip_to_8bit(newGray);
+        }
+        gray += grayImg->stride;
+    }
+    return img_true;
+}
+img_bool G_gray_transform_log(Img_t *grayImg, double c) {
+    uint8_t *gray = grayImg->img;
+
+    // 查表计算，c默认为1
+    if (c == 0.0f) {
+        if (!is_log_lut_initialized()) {
+            init_log_lut();
+        }
+        // 查表
+        for (uint16_t y = 0; y < grayImg->height; y++) {
+            for (uint16_t x = 0; x < grayImg->width; x++) {
+                gray[x] = log_lut[gray[x]];
+            }
+            gray += grayImg->stride;
+        }
+    } else { // 浮点运算
+             // 实时计算：s = c * log(1 + r) * 255
+        for (uint16_t y = 0; y < grayImg->height; y++) {
+            for (uint16_t x = 0; x < grayImg->width; x++) {
+                double r = gray[x] / 255.0;     // 归一化输入
+                double log_val = log(1 + r);    // 对数计算
+                double s = c * log_val * 255.0; // 缩放
+                s = util_clip_to_8bitD(s);
+                gray[x] = (uint8_t)(s + 0.5); // 四舍五入
+            }
+            gray += grayImg->stride;
+        }
+    }
+    return img_true;
+}
+img_bool G_gray_transform_equalizeHist(Img_t *grayImg) {
+    uint8_t *gray = grayImg->img;
+    uint32_t U32_CDF[256] = {0};
+    if (!img_calc_gary_NoNorm_CDF(grayImg, U32_CDF,
+                                  (sizeof(U32_CDF) / sizeof(U32_CDF[0])))) {
+        return img_false;
+    }
+    uint32_t totalPiexl = grayImg->width * grayImg->height;
+    // cdf(k)=U32_CDF(k)/UINT32_MAX
+    // s(k)=round( (256-1) * cdf(k) )
+    for (uint16_t y = 0; y < grayImg->height; y++) {
+        for (uint16_t x = 0; x < grayImg->width; x++) {
+            // 1. 获取对应灰度级的累积像素数（CDF值）
+            uint32_t cdf_val = U32_CDF[gray[x]];
+            // 2. 计算归一化CDF并映射到0-255（避免浮点运算）
+            // 公式：new_val = round(255 * (cdf_val / total_pixels))
+            // 用整数运算实现四舍五入：(cdf_val * 255 + total_pixels/2) /
+            // total_pixels
+            uint32_t new_val =
+                ((cdf_val * 255 + (totalPiexl / 2)) / totalPiexl);
+            // 4. 更新像素值
+            // printf("new(%u):%u\n", x + y * grayImg->stride, new_val);
+            gray[x] = new_val;
+        }
+        gray += grayImg->stride;
+    }
+    return img_true;
+}
+img_bool G_gray_transform_equalizeHist_f(Img_t *grayImg) {
+    uint8_t *gray = grayImg->img;
+    float U32_CDF[256] = {0};
+    if (!img_calc_gary_CDF(grayImg, U32_CDF,
+                           (sizeof(U32_CDF) / sizeof(U32_CDF[0])))) {
+        return img_false;
+    }
+    // uint32_t totalPiexl = grayImg->width * grayImg->height;
+    // cdf(k)=U32_CDF(k)/UINT32_MAX
+    // s(k)=round( (256-1) * cdf(k) )
+    for (uint16_t y = 0; y < grayImg->height; y++) {
+        for (uint16_t x = 0; x < grayImg->width; x++) {
+            // 1. 获取对应灰度级的累积像素数（CDF值）
+            float cdf_val = U32_CDF[gray[x]];
+            // 2. 计算归一化CDF并映射到0-255（避免浮点运算）
+            // 公式：new_val = round(255 * (cdf_val / total_pixels))
+            // 用整数运算实现四舍五入：(cdf_val * 255 + total_pixels/2) /
+            // total_pixels
+            float new_val = cdf_val * 255;
+            // 4. 更新像素值
+            // printf("new(%u):%u\n", x + y * grayImg->stride, new_val);
+            gray[x] = util_clip_to_8bitF(new_val);
+            gray[x] = new_val;
+        }
+        gray += grayImg->stride;
+    }
+    return img_true;
+}
+/*****************点运算灰度变换****************/
+
+/*****************HSV颜色识别********************/
+
+img_bool G_hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
+                                 HSV_Threshold *threshold) {
+    if (threshold == NULL) {
+        return img_false;
+    }
+    uint16_t width = hsvImg->width;
+    uint16_t height = hsvImg->height;
+    uint8_t *hsv = hsvImg->img;
+    uint8_t *bin = binImg->img;
+    for (uint16_t y = 0; y < height; y++) {
+        // uint8_t *row_hsv = hsv + y * hsvImg->stride;
+        // uint8_t *row_bin = bin + y * binImg->stride;
+        for (uint16_t x = 0; x < width; x++) {
+            uint8_t h = hsv[x * 3];
+            uint8_t s = hsv[x * 3 + 1];
+            uint8_t v = hsv[x * 3 + 2];
+            // uint8_t *pixel_hsv = row_hsv + x * 3;
+            // uint8_t h = pixel_hsv[0]; // H分量（0-255）
+            // uint8_t s = pixel_hsv[1]; // S分量（0-255）
+            // uint8_t v = pixel_hsv[2]; // V分量（0-255）
+            // 检测是否在阈值内
+            if (h >= threshold->h_min && h <= threshold->h_max &&
+                s >= threshold->s_min && s <= threshold->s_max &&
+                v >= threshold->v_min && v <= threshold->v_max) {
+                // 目标像素
+                bin[x] = WHITE_BIN;
+                // row_bin[x] = WHITE_BIN; // 目标像素（白色）
+            } else {
+                bin[x] = BLACK_BIN;
+                // row_bin[x] = BLACK_BIN; // 非目标像素（黑色）
+            }
+        }
+        hsv += hsvImg->stride;
+        bin += binImg->stride;
+    }
+
+    return img_true;
+}
+/*****************HSV颜色识别********************/

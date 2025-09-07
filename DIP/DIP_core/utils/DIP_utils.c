@@ -1,8 +1,8 @@
 #include "DIP_utils.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 /***********错误检查与错误信息打印****************/
 
 /**
@@ -38,12 +38,15 @@ static void initErrorOutput(void) {
 util_ErrorCode util_getErrCode(void) { return error_Global; }
 
 // 错误信息表
-char *utilErrorMsg[] = {"No Error",
-                        "Init Img_t Fail",
-                        "Img_t->img pointer Is NULL",
-                        "Img PixelFormat Error",
-                        "Img Size Error",
-                        "ROI ERROR"};
+char *utilErrorMsg[] = {
+    "No Error",
+    "Init Img_t Fail",
+    "Img_t->img pointer Is NULL",
+    "Img PixelFormat Error",
+    "Img Size Error",
+    "ROI ERROR"
+    // "HSV threshold error"
+};
 
 void util_setErrorOutput(util_ErrorOutputFunc func) {
     static bool initialized = false;
@@ -105,6 +108,7 @@ img_bool img_paramsCheck(const Img_t *img, PixelFormat PixelFormat,
 
 img_bool img_sizeIsEqualCheck(const Img_t *img1, const Img_t *img2) {
     if (!img1 || !img2) {
+        UTIL_PRINT_SET_ERROR(ERR_IMG_DATA, NO_INFO);
         return img_false;
     }
     img_bool ret = (img1->width == img2->width && img1->height == img2->height);
@@ -115,6 +119,7 @@ img_bool img_sizeIsEqualCheck(const Img_t *img1, const Img_t *img2) {
 }
 img_bool img_formatIsEqualCheck(const Img_t *img1, const Img_t *img2) {
     if (!img1 || !img2) {
+        UTIL_PRINT_SET_ERROR(ERR_IMG_DATA, NO_INFO);
         return img_false;
     }
     img_bool ret = (img1->format == img2->format);
@@ -123,6 +128,7 @@ img_bool img_formatIsEqualCheck(const Img_t *img1, const Img_t *img2) {
     }
     return ret;
 }
+
 /***********错误检查与错误信息打印****************/
 
 /************DIP内存相关函数**************/
@@ -279,6 +285,10 @@ Img_t openRoiWindow(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
 Img_t creatRoiImg(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
                   uint16_t height, size_t alignment) {
     Img_t RoiImg = {0};
+    // x必须是alignment的倍数
+    // if (IS_ALIGNED(x, alignment)) {
+    //     return RoiImg;
+    // }
     // 检验
     if (!img_paramsCheck(src, img_false, img_true)) {
         return RoiImg;
@@ -295,15 +305,16 @@ Img_t creatRoiImg(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
 /************创建图像函数*****************/
 
 /***********快速查表的方式转换颜色****************/
-// 使用LUT避免重复计算
-uint16_t rgb565_to_gray_lut[256] = {0};
-// rgb565_to_gray_lut是否初始化
-img_bool rgb565_to_gray_lut_initialized = img_false;
-// 查询rgb565_to_gray_lut_initialized变量
-img_bool isGrayLutInit(void) { return rgb565_to_gray_lut_initialized; }
+// rgb565映射灰度值查找表
+uint16_t gray_to_rgb565_lut[256] = {0};
+// gray_to_rgb565_lut初始化标志
+static img_bool gray_to_rgb565_lut_initialized = img_false;
+img_bool is_gray_to_rgb565_lut_initialized(void) {
+    return gray_to_rgb565_lut_initialized;
+}
 void init_rgb565_to_gray_Lut(void) {
     // 首次调用时初始化
-    if (!rgb565_to_gray_lut_initialized) {
+    if (!gray_to_rgb565_lut_initialized) {
         // 初始化灰度到RGB565的查找表
         for (int gray = 0; gray < 256; gray++) {
             // 使用移位和加法近似除以255
@@ -311,15 +322,38 @@ void init_rgb565_to_gray_Lut(void) {
             uint8_t r = (gray * 31 + 128) >> 8;
             uint8_t g = (gray * 63 + 128) >> 8;
             uint8_t b = (gray * 31 + 128) >> 8;
-            rgb565_to_gray_lut[gray] = (r << 11) | (g << 5) | b;
+            gray_to_rgb565_lut[gray] = (r << 11) | (g << 5) | b;
         }
-        rgb565_to_gray_lut_initialized = img_true;
+        gray_to_rgb565_lut_initialized = img_true;
     }
 }
+// 对数变换查找表c=1
+uint8_t log_lut[256] = {0};
+static img_bool log_lut_initialized = img_false;
+img_bool is_log_lut_initialized(void) { return log_lut_initialized; }
+void init_log_lut(void) {
+    if (!log_lut_initialized) {
+        // 预计算LUT：s = log(1 + r) * 255（r为0-255归一化到0-1）
+        for (int r = 0; r < 256; r++) {
+            double normalized = r / 255.0;        // 归一化输入
+            double log_val = log(1 + normalized); // 对数计算（加1避免log(0)）
+            double s = log_val * 255.0;
+            s = util_clip_to_8bitD(s);       // 饱和处理：限制在[0,255]
+            log_lut[r] = (uint8_t)(s + 0.5); // 四舍五入入
+        }
+        log_lut_initialized = img_true;
+    }
+}
+
+/**
+ * @brief 检查对数变换LUT是否已初始化
+ */
+
 /***********快速查表的方式转换颜色****************/
 
 /************统计*******************/
-img_bool img_calcGrayHistogram(Img_t *grayImg, uint8_t *his, size_t his_size) {
+
+img_bool img_getGrayHistogram(Img_t *grayImg, uint32_t *his, size_t his_size) {
     // 参数校验
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
@@ -336,8 +370,10 @@ img_bool img_calcGrayHistogram(Img_t *grayImg, uint8_t *his, size_t his_size) {
     }
     return img_true;
 }
-// 镜像提取边界
+// 镜像处理边界
 static inline uint8_t get_pixel_with_mirroring(Img_t *img, int x, int y) {
+    if (img == NULL)
+        return img_false;
     // 处理x坐标边界
     if (x < 0) {
         x = -x - 1; // 镜像反射
@@ -356,8 +392,11 @@ static inline uint8_t get_pixel_with_mirroring(Img_t *img, int x, int y) {
     uint8_t *src = (uint8_t *)img->img;
     return src[y * img->stride + x];
 }
-img_bool extract_window(Img_t *img, int center_x, int center_y, int window_size,
-                        uint8_t *window) {
+img_bool img_extract_window(Img_t *img, int center_x, int center_y,
+                            int window_size, uint8_t *window) {
+    if (img == NULL) {
+        return img_false;
+    }
     int half_window = window_size / 2;
     int window_index = 0;
 
@@ -370,11 +409,90 @@ img_bool extract_window(Img_t *img, int center_x, int center_y, int window_size,
             window[window_index++] = get_pixel_with_mirroring(img, nx, ny);
         }
     }
+    return img_true;
 }
+img_bool img_get_gray_scope(Img_t *grayImg, uint8_t *max, uint8_t *min) {
+    if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
+        return img_false;
+    }
+    uint32_t his[256] = {0};
+    if (!img_getGrayHistogram(grayImg, his, 256)) {
+        return img_false;
+    }
+    uint8_t max_raw = 255, min_raw = 0;
+    // 寻找最大灰度值（从255递减，找到第一个存在的灰度值）
+    for (int i = 255; i >= 0; i--) {
+        if (his[i] > 0) {
+            max_raw = (uint8_t)i;
+            break;
+        }
+    }
+    // 寻找最小灰度值（从0递增，找到第一个存在的灰度值）
+    for (int i = 0; i < 256; i++) {
+        if (his[i] > 0) {
+            min_raw = (uint8_t)i;
+            break;
+        }
+    }
+    *max = max_raw;
+    *min = min_raw;
+
+    return img_true;
+}
+img_bool img_calc_gary_NoNorm_CDF(Img_t *grayImg, uint32_t *CDFarr,
+                                  size_t CDFarr_size) {
+    if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
+        return img_false;
+    }
+    if (CDFarr == NULL || CDFarr_size < 256) {
+        return img_false;
+    }
+    // 检查宽高乘积是否溢出uint32_t
+    if (grayImg->width > 0 && grayImg->height > (UINT32_MAX / grayImg->width)) {
+        return img_false; // 宽高乘积超过UINT32_MAX，无法计算
+    }
+    uint32_t his[256] = {0};
+    if (!img_getGrayHistogram(grayImg, his, 256)) {
+        return img_false;
+    }
+
+    CDFarr[0] = his[0];
+    for (uint16_t t = 1; t < 256; t++) {
+        CDFarr[t] = CDFarr[t - 1] + his[t];
+    }
+    return img_true;
+}
+// #include <stdio.h>
+
+img_bool img_calc_gary_CDF(Img_t *grayImg, float *CDFarr, size_t CDFarr_size) {
+    if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
+        return img_false;
+    }
+    if (CDFarr == NULL || CDFarr_size < 256) {
+        return img_false;
+    }
+    // 检查宽高乘积是否溢出uint32_t
+    if (grayImg->width > 0 && grayImg->height > (UINT32_MAX / grayImg->width)) {
+        return img_false; // 宽高乘积超过UINT32_MAX，无法计算
+    }
+    uint32_t totalPiexl = grayImg->width * grayImg->height;
+    uint32_t his[256] = {0};
+    if (!img_getGrayHistogram(grayImg, his, 256)) {
+        return img_false;
+    }
+
+    CDFarr[0] = (float)his[0] / totalPiexl;
+    for (uint16_t t = 1; t < 256; t++) {
+        CDFarr[t] = CDFarr[t - 1] + (float)his[t] / totalPiexl;
+        // printf("cdf[%u]:%f\n", t, CDFarr[t]);
+    }
+    return img_true;
+}
+/************统计*******************/
 
 /***************算法工具*************** */
-// 交换函数
-static inline void swap(uint8_t *a, uint8_t *b) {
+
+inline void utils_swapU8(uint8_t *a, uint8_t *b) {
     uint8_t temp = *a;
     *a = *b;
     *b = temp;
@@ -383,7 +501,7 @@ static inline void swap(uint8_t *a, uint8_t *b) {
 // 排序网络实现
 void sorting_network_9(uint8_t arr[9]) {
 // 使用已知最优的9元素排序网络（25次比较）
-#define SWAP(i, j)                                                             \
+#define SORT(i, j)                                                             \
     if (arr[i] > arr[j]) {                                                     \
         uint8_t t = arr[i];                                                    \
         arr[i] = arr[j];                                                       \
@@ -391,35 +509,35 @@ void sorting_network_9(uint8_t arr[9]) {
     }
 
     // 排序网络步骤
-    SWAP(0, 1);
-    SWAP(3, 4);
-    SWAP(6, 7);
-    SWAP(1, 2);
-    SWAP(4, 5);
-    SWAP(7, 8);
-    SWAP(0, 1);
-    SWAP(3, 4);
-    SWAP(6, 7);
-    SWAP(0, 3);
-    SWAP(3, 6);
-    SWAP(0, 3);
-    SWAP(1, 4);
-    SWAP(4, 7);
-    SWAP(1, 4);
-    SWAP(2, 5);
-    SWAP(5, 8);
-    SWAP(2, 5);
-    SWAP(1, 3);
-    SWAP(2, 6);
-    SWAP(2, 3);
-    SWAP(4, 7);
-    SWAP(5, 8);
-    SWAP(5, 7);
-    SWAP(4, 6);
-    SWAP(5, 6);
-    SWAP(4, 5);
+    SORT(0, 1);
+    SORT(3, 4);
+    SORT(6, 7);
+    SORT(1, 2);
+    SORT(4, 5);
+    SORT(7, 8);
+    SORT(0, 1);
+    SORT(3, 4);
+    SORT(6, 7);
+    SORT(0, 3);
+    SORT(3, 6);
+    SORT(0, 3);
+    SORT(1, 4);
+    SORT(4, 7);
+    SORT(1, 4);
+    SORT(2, 5);
+    SORT(5, 8);
+    SORT(2, 5);
+    SORT(1, 3);
+    SORT(2, 6);
+    SORT(2, 3);
+    SORT(4, 7);
+    SORT(5, 8);
+    SORT(5, 7);
+    SORT(4, 6);
+    SORT(5, 6);
+    SORT(4, 5);
 
-#undef SWAP
+#undef SORT
 }
 
 static int partition(uint8_t arr[], int left, int right) {
@@ -431,10 +549,10 @@ static int partition(uint8_t arr[], int left, int right) {
         // 如果当前元素小于等于基准
         if (arr[j] <= pivot) {
             i++;
-            swap(&arr[i], &arr[j]);
+            utils_swapU8(&arr[i], &arr[j]);
         }
     }
-    swap(&arr[i + 1], &arr[right]);
+    utils_swapU8(&arr[i + 1], &arr[right]);
     return i + 1;
 }
 uint8_t quickSelectTopK(uint8_t arr[], int left, int right, int k) {
@@ -455,3 +573,57 @@ uint8_t quickSelectTopK(uint8_t arr[], int left, int right, int k) {
         }
     }
 }
+/***************算法工具****************/
+
+/***************字节处理工具************/
+inline uint8_t util_rgb_convert_5_to_8(uint8_t value) {
+    return (value << 3) | (value >> 2);
+}
+
+inline uint8_t util_rgb_convert_6_to_8(uint8_t value) {
+    return (value << 2) | (value >> 4);
+}
+
+inline uint8_t util_rgb_convert_8_to_5(uint8_t value) {
+    return (value * 31 + 127) / 255; // 相当于 value * (31.0/255.0) 四舍五入
+}
+
+inline uint8_t util_rgb_convert_8_to_6(uint8_t value) {
+    return (value * 63 + 127) / 255; // 相当于 value * (63.0/255.0) 四舍五入
+}
+inline uint8_t util_clip_to_8bitF(float value) {
+#if defined(PLATFORM_GENERIC)
+    float clipped = fmaxf(value, 0.0f); // 下溢裁剪为0
+    clipped = fminf(clipped, 255.0f);   // 上溢裁剪为255
+    return (uint8_t)(clipped + 0.5f);   // 四舍五入到最近整数
+#elif defined(PLATFORM_ARM)
+    int32_t temp = (int32_t)(value + 0.5f);          // 四舍五入
+    int32_t saturated = __builtin_arm_usat(temp, 8); // 硬件饱和
+    return (uint8_t)saturated;
+#endif
+}
+inline uint8_t util_clip_to_8bitD(double value) {
+#if defined(PLATFORM_GENERIC)
+    float clipped = fmax(value, 0.0f); // 下溢裁剪为0
+    clipped = fmin(clipped, 255.0f);   // 上溢裁剪为255
+    return (uint8_t)(clipped + 0.5f);  // 四舍五入到最近整数
+#elif defined(PLATFORM_ARM)
+    int32_t temp = (int32_t)(value + 0.5f);          // 四舍五入
+    int32_t saturated = __builtin_arm_usat(temp, 8); // 硬件饱和
+    return (uint8_t)saturated;
+#endif
+}
+inline uint8_t util_clip_to_8bit(int value) {
+#if defined(PLATFORM_GENERIC)
+    return (uint8_t)(value < 0 ? 0 : (value > 255 ? 255 : value));
+#elif defined(PLATFORM_ARM)
+    // 1. 直接使用int32_t类型（与USAT输入匹配）
+    int32_t temp = (int32_t)value;
+    // 2. 饱和到8位无符号范围（0-255）
+    int32_t saturated = __builtin_arm_usat(temp, 8);
+    return (uint8_t)saturated;
+#endif
+}
+inline uint8_t util_max_8bit(uint8_t a, uint8_t b) { return (a > b) ? a : b; }
+inline uint8_t util_min_8bit(uint8_t a, uint8_t b) { return (a < b) ? a : b; }
+/***************字节处理工具************/

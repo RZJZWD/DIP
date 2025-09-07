@@ -9,6 +9,7 @@
 #endif
 
 /*****************点运算颜色转换****************/
+
 img_bool gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array) {
     img_bool process;
     // 校验参数
@@ -47,7 +48,7 @@ img_bool gray_to_bin(Img_t *grayImg, Img_t *binImg, uint8_t threshold,
     img_bool process;
     // 校验参数
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true) ||
-        !img_paramsCheck(binImg, IMG_FMT_BIN, img_true) ||
+        !img_paramsCheck(binImg, IMG_FMT_BIN8, img_true) ||
         !img_sizeIsEqualCheck(grayImg, binImg)) {
         return img_false;
     }
@@ -110,9 +111,42 @@ img_bool yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg) {
     return process;
 }
 
-/*****************点运算图像去噪****************/
-img_bool addSaltPepperNoise(Img_t *grayImg, double salt_prob,
-                            double pepper_prob) {
+img_bool rgb565_to_hsv24(Img_t *rgbImg, Img_t *hsvImg) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(rgbImg, IMG_FMT_RGB565, img_true) ||
+        !img_paramsCheck(hsvImg, IMG_FMT_HSV24, img_true) ||
+        !img_sizeIsEqualCheck(rgbImg, hsvImg)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_rgb565_to_hsv24(rgbImg, hsvImg);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+
+    return process;
+}
+
+// img_bool hsv24_to_rgb565(Img_t *rgbImg, Img_t *hsvImg) {
+//     img_bool process;
+//     // 校验参数
+//     if (!img_paramsCheck(rgbImg, IMG_FMT_RGB565, img_true) ||
+//         !img_paramsCheck(hsvImg, IMG_FMT_HSV24, img_true) ||
+//         !img_sizeIsEqualCheck(rgbImg, hsvImg)) {
+//         return img_false;
+//     }
+// #if defined(PLATFORM_GENERIC)
+//     process = G_hsv24_to_rgb565(rgbImg, hsvImg);
+// #elif defined(PLATFORM_ARM)
+//     process =
+// #endif
+
+//     return process;
+// }
+/*****************点运算图像平滑****************/
+img_bool add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
+                               double pepper_prob) {
     img_bool process;
     // 校验参数
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
@@ -123,7 +157,7 @@ img_bool addSaltPepperNoise(Img_t *grayImg, double salt_prob,
         return img_false;
     }
 #if defined(PLATFORM_GENERIC)
-    process = G_addSaltPepperNoise(grayImg, salt_prob, pepper_prob);
+    process = G_add_salt_pepper_noise(grayImg, salt_prob, pepper_prob);
 #elif defined(PLATFORM_ARM)
     process =
 #endif
@@ -143,16 +177,105 @@ img_bool medianFilter(Img_t *grayImg) {
 #endif
     return process;
 }
-img_bool medianFilter_Fast(Img_t *grayImg) {
+img_bool medianFilter_SortNet(Img_t *grayImg) {
     img_bool process;
     // 校验参数
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
     }
 #if defined(PLATFORM_GENERIC)
-    process = G_medianFilter_Fast(grayImg);
+    process = G_medianFilter_SortNet(grayImg);
 #elif defined(PLATFORM_ARM)
     process =
 #endif
     return process;
 }
+img_bool meanFilter(Img_t *grayImg) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_meanFilter(grayImg);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+
+/*****************点运算灰度变换****************/
+img_bool gray_transform_linear(Img_t *grayImg, uint8_t targetMax,
+                               uint8_t targetMin) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_gray_transform_linear(grayImg, targetMax, targetMin);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+img_bool gray_transform_log(Img_t *grayImg, double c) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_gray_transform_log(grayImg, c);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+img_bool gray_transform_equalizeHist(Img_t *grayImg) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_gray_transform_equalizeHist(grayImg);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+img_bool gray_transform_equalizeHist_f(Img_t *grayImg) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_gray_transform_equalizeHist_f(grayImg);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+/*****************点运算灰度变换****************/
+
+/*****************HSV颜色识别********************/
+
+img_bool hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
+                               HSV_Threshold *threshold) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(hsvImg, IMG_FMT_HSV24, img_true) ||
+        !img_paramsCheck(binImg, IMG_FMT_BIN8, img_true) ||
+        !img_sizeIsEqualCheck(hsvImg, binImg)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_hsv_threshold_segment(hsvImg, binImg, threshold);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+/*****************HSV颜色识别********************/

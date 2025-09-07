@@ -17,6 +17,9 @@ static uint16_t *g_framebuffer = NULL;
 static int g_width = 0;
 static int g_height = 0;
 
+uint16_t LCD_GetFreambuffer_value(uint16_t x, uint16_t y) {
+    return g_framebuffer[x + y * g_width];
+}
 bool LCD_Init(int width, int height, const char *title) {
     if (SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "SDL初始化失败: %s\n", SDL_GetError());
