@@ -11,6 +11,46 @@
 
 #define WIDTH 320
 #define HEIGHT 176
+const HSV_Threshold green_threshold = {
+    .h_min = 60,  // 色相下限（覆盖黄绿色）
+    .h_max = 150, // 色相上限（覆盖青绿色）
+    .s_min = 80,  // 饱和下限（允许浅绿）
+    .s_max = 255, // 饱和上限（纯绿色）
+    .v_min = 80,  // 明度下限（允许暗绿）
+    .v_max = 255  // 明度上限（最亮绿色）
+};
+const HSV_Threshold yellow_threshold = {
+    .h_min = 30,  // 色相下限（覆盖橙黄）
+    .h_max = 70,  // 色相上限（覆盖浅黄/亮黄）
+    .s_min = 80,  // 饱和下限（允许浅黄）
+    .s_max = 255, // 饱和上限（纯黄色）
+    .v_min = 100, // 明度下限（允许暗黄）
+    .v_max = 255  // 明度上限（最亮黄色）
+};
+const HSV_Threshold orange_threshold = {
+    .h_min = 20,  // 色相下限（覆盖接近纯橙的浅橙）
+    .h_max = 28,  // 色相上限（覆盖纯橙，避免偏黄）
+    .s_min = 200, // 饱和下限（排除浅橙/粉橙）
+    .s_max = 255, // 饱和上限（纯橙色）
+    .v_min = 150, // 明度下限（排除暗橙/棕橙）
+    .v_max = 255  // 明度上限（最亮橙色）
+};
+const HSV_Threshold red_threshold = {
+    .h_min = 0,   // 色相下限（覆盖纯红）
+    .h_max = 15,  // 色相上限（覆盖橘红）
+    .s_min = 150, // 饱和下限（允许浅粉）
+    .s_max = 255, // 饱和上限（纯红色）
+    .v_min = 100, // 明度下限（允许暗红）
+    .v_max = 255  // 明度上限（最亮红色）
+};
+YUV_Threshold green_threshold_yuv = {
+    .y_min = 50,  // 最低亮度（暗红）
+    .y_max = 200, // 最高亮度（亮红）
+    .u_min = 70,  // U分量下限（红色偏品红方向）
+    .u_max = 110, // U分量上限（避免进入橙色/黄色区域）
+    .v_min = 10,  // V分量下限（红色偏橙红方向）
+    .v_max = 130  // V分量上限（避免进入紫色/蓝色区域）
+};
 bool hsv24_print_pixels_to_file(const Img_t *hsvImg, const char *filename) {
     // -------------------- 输入有效性检查 --------------------
     if (hsvImg == NULL || filename == NULL) {
@@ -133,40 +173,6 @@ int main(int argc, char *argv[]) {
     if (!DIP_Init()) {
         return 1;
     }
-
-    // 绿色阈值示例（适用于正常光照下的纯绿/亮绿）
-    const HSV_Threshold green_threshold = {
-        .h_min = 60,  // 色相下限（覆盖黄绿色）
-        .h_max = 150, // 色相上限（覆盖青绿色）
-        .s_min = 80,  // 饱和下限（允许浅绿）
-        .s_max = 255, // 饱和上限（纯绿色）
-        .v_min = 80,  // 明度下限（允许暗绿）
-        .v_max = 255  // 明度上限（最亮绿色）
-    };
-    const HSV_Threshold yellow_threshold = {
-        .h_min = 30,  // 色相下限（覆盖橙黄）
-        .h_max = 70,  // 色相上限（覆盖浅黄/亮黄）
-        .s_min = 80,  // 饱和下限（允许浅黄）
-        .s_max = 255, // 饱和上限（纯黄色）
-        .v_min = 100, // 明度下限（允许暗黄）
-        .v_max = 255  // 明度上限（最亮黄色）
-    };
-    const HSV_Threshold orange_threshold = {
-        .h_min = 20,  // 色相下限（覆盖接近纯橙的浅橙）
-        .h_max = 28,  // 色相上限（覆盖纯橙，避免偏黄）
-        .s_min = 200, // 饱和下限（排除浅橙/粉橙）
-        .s_max = 255, // 饱和上限（纯橙色）
-        .v_min = 150, // 明度下限（排除暗橙/棕橙）
-        .v_max = 255  // 明度上限（最亮橙色）
-    };
-    const HSV_Threshold red_threshold = {
-        .h_min = 0,   // 色相下限（覆盖纯红）
-        .h_max = 15,  // 色相上限（覆盖橘红）
-        .s_min = 150, // 饱和下限（允许浅粉）
-        .s_max = 255, // 饱和上限（纯红色）
-        .v_min = 100, // 明度下限（允许暗红）
-        .v_max = 255  // 明度上限（最亮红色）
-    };
     // 清屏为白色
     LCD_ClearScreen(WHITE);
     //  绘制文字
@@ -178,37 +184,61 @@ int main(int argc, char *argv[]) {
 
     printf("rgbImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            rgbImg.img, rgbImg.stride, rgbImg.width, rgbImg.height);
-    LCD_DrawImage(rgbImg.img, rgbImg.width, rgbImg.height, 20, 20);
-    Img_t ROIrgbImg =
-        creatRoiImg(&rgbImg, 200, 30, WIDTH / 4, HEIGHT / 4, ALIGNMENT);
+    // LCD_DrawImage(rgbImg.img, rgbImg.width, rgbImg.height, 20, 20);
+    Img_t ROIrgbImg = creatRoiImg(&rgbImg, 0, 0, WIDTH, HEIGHT, ALIGNMENT);
     // // 纯绿色图像
     // Img_t ROIrgbImg =
-    //     createEmptyAlignedImg(WIDTH / 4, HEIGHT / 4, IMG_FMT_RGB565,
+    //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_RGB565,
     //     ALIGNMENT);
     // img_memset(&ROIrgbImg, 0x23);
     printf("ROIrgbImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            ROIrgbImg.img, ROIrgbImg.stride, ROIrgbImg.width, ROIrgbImg.height);
-    LCD_DrawImage(ROIrgbImg.img, ROIrgbImg.width, ROIrgbImg.height, 20, 200);
+    // LCD_DrawImage(ROIrgbImg.img, ROIrgbImg.width, ROIrgbImg.height, 20, 20);
     LCD_Refresh();
 
     Img_t hsvImg =
-        createEmptyAlignedImg(WIDTH / 4, HEIGHT / 4, IMG_FMT_HSV24, ALIGNMENT);
+        createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_HSV24, ALIGNMENT);
     printf("hsvImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            hsvImg.img, hsvImg.stride, hsvImg.width, hsvImg.height);
     rgb565_to_hsv24(&ROIrgbImg, &hsvImg);
-    hsv24_print_pixels_to_file(&hsvImg, "build/hsv_pixels.txt");
     Img_t hsv2binImg =
-        createEmptyAlignedImg(WIDTH / 4, HEIGHT / 4, IMG_FMT_BIN8, ALIGNMENT);
+        createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_BIN8, ALIGNMENT);
     printf("hsv2binImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            hsv2binImg.img, hsv2binImg.stride, hsv2binImg.width,
            hsv2binImg.height);
     hsv_threshold_segment(&hsvImg, &hsv2binImg, &red_threshold);
-    bin8_print_pixels_to_file(&hsv2binImg, "build/bin8_pixels.txt");
-    LCD_DrawBinaryImage_8Bit(hsv2binImg.img, WIDTH / 4, HEIGHT / 4, 20, 300);
+
+    bin_morph_closing(&hsv2binImg, 3);
+    bin_morph_opening(&hsv2binImg, 3);
     LCD_Refresh();
     // Img_t yuvImg =
     //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_YUYV, ALIGNMENT);
     // rgb565_to_yuv422(&rgbImg, &yuvImg);
+    // yuv_threshold_segment(&yuvImg, &hsv2binImg, &green_threshold_yuv);
+    // bin_morph_closing(&hsv2binImg, 3);
+    // bin_morph_opening(&hsv2binImg, 3);
+    LCD_DrawBinaryImage_8Bit(hsv2binImg.img, WIDTH, HEIGHT, 20, 300);
+    LCD_Refresh();
+    BlockInfo_t blocks[hsv2binImg.width * hsv2binImg.height];
+    uint16_t num_blocks = img_find_connected_components(&hsv2binImg, blocks, 1);
+    // 输出结果
+    printf("检测到 %d 个色块:\n", num_blocks);
+    for (uint16_t i = 0; i < num_blocks; i++) {
+        BlockInfo_t *block = &blocks[i];
+        uint16_t bbox_width = block->max_x - block->min_x + 1;
+        uint16_t bbox_height = block->max_y - block->min_y + 1;
+
+        printf("色块id %d:\n", block->id);
+        printf("  面积: %d 像素\n", block->area);
+        printf("  中心点: (%d, %d)\n", block->centroid_x, block->centroid_y);
+        printf("  边界框: 位置(%d, %d), 尺寸(%d x %d)\n", block->min_x,
+               block->min_y, bbox_width, bbox_height);
+        printf("\n");
+        LCD_DrawRect(block->min_x + 20, block->min_y + 300, bbox_width,
+                     bbox_height, RED);
+    }
+    LCD_Refresh();
+
     // Img_t rgbImg2 =
     //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_RGB565, ALIGNMENT);
     // yuv422_to_rgb565(&yuvImg, &rgbImg2);
@@ -222,15 +252,18 @@ int main(int argc, char *argv[]) {
     // img_free(&rgbImg);
     // printf("grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
     //        grayImg.img, grayImg.stride, grayImg.width, grayImg.height);
-    // // add_salt_pepper_noise(&grayImg, 0.01, 0.01);
-    // LCD_DrawGrayscaleImageStride(grayImg.img, grayImg.width, grayImg.height,
+    // // gray_add_salt_pepper_noise(&grayImg, 0.01, 0.01);
+    // LCD_DrawGrayscaleImageStride(grayImg.img, grayImg.width,
+    // grayImg.height,
     //                              grayImg.stride, 40, 30);
     // LCD_Refresh();
 
     // // Img_t grayImg2 =
-    // //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
+    // //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8,
+    // ALIGNMENT);
     // // img_memcpy(&grayImg2, &grayImg, 0);
-    // Img_t grayImg2 = creatRoiImg(&grayImg, 0, 0, WIDTH, HEIGHT, ALIGNMENT);
+    // Img_t grayImg2 = creatRoiImg(&grayImg, 0, 0, WIDTH, HEIGHT,
+    // ALIGNMENT);
     // // gray_transform_linear(&grayImg2, 220, 50);
     // gray_transform_log(&grayImg2, 0.3);
     // LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width,
@@ -242,9 +275,9 @@ int main(int argc, char *argv[]) {
     // LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width,
     // grayImg2.height,
     //                              grayImg2.stride, 40, 300);
-    // medianFilter(&grayImg2);
-    // medianFilter_SortNet(&grayImg2);
-    // meanFilter(&grayImg2);
+    // gray_medianFilter(&grayImg2);
+    // gray_medianFilter_SortNet(&grayImg2);
+    // gray_meanFilter(&grayImg2);
     LCD_Refresh();
 
     // 事件循环

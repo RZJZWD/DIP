@@ -1,3 +1,4 @@
 /windows/build
 /windows/*.exe
+/tools
 /DIP/开发进度.md

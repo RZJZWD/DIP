@@ -45,7 +45,34 @@ typedef struct {
     uint8_t v_min; // 明度最小值（0-255）
     uint8_t v_max; // 明度最大值
 } HSV_Threshold;
-
+// yuv颜色阈值
+typedef struct {
+    // 亮度范围 (Y分量)
+    uint8_t y_min;
+    uint8_t y_max;
+    // 色度范围 (U和V分量)
+    uint8_t u_min;
+    uint8_t u_max;
+    uint8_t v_min;
+    uint8_t v_max;
+} YUV_Threshold;
+// 色块信息结构
+typedef struct {
+    uint16_t id;         // 色块ID
+    uint16_t area;       // 面积
+    uint16_t min_x;      // 边界框左上角x
+    uint16_t min_y;      // 边界框左上角y
+    uint16_t max_x;      // 边界框右下角x
+    uint16_t max_y;      // 边界框右下角y
+    uint16_t centroid_x; // 质心x
+    uint16_t centroid_y; // 质心y
+} BlockInfo_t;
+// 并查集数据结构(用于管理等价标签)
+typedef struct {
+    uint16_t *parent;  // 父节点数组
+    uint8_t *rank;     // 秩数组(用于优化)
+    uint16_t capacity; // 容量
+} UnionFind_t;
 // 编译器按字节对齐属性
 #if defined(__CC_ARM)
 #define ALIGNED(n) __attribute__((aligned(n)))

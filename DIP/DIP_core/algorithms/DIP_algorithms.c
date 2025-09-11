@@ -145,8 +145,8 @@ img_bool rgb565_to_hsv24(Img_t *rgbImg, Img_t *hsvImg) {
 //     return process;
 // }
 /*****************点运算图像平滑****************/
-img_bool add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
-                               double pepper_prob) {
+img_bool gray_add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
+                                    double pepper_prob) {
     img_bool process;
     // 校验参数
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
@@ -157,47 +157,47 @@ img_bool add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
         return img_false;
     }
 #if defined(PLATFORM_GENERIC)
-    process = G_add_salt_pepper_noise(grayImg, salt_prob, pepper_prob);
+    process = G_gray_add_salt_pepper_noise(grayImg, salt_prob, pepper_prob);
 #elif defined(PLATFORM_ARM)
     process =
 #endif
     return process;
 }
 
-img_bool medianFilter(Img_t *grayImg) {
+img_bool gray_medianFilter(Img_t *grayImg) {
     img_bool process;
     // 校验参数
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
     }
 #if defined(PLATFORM_GENERIC)
-    process = G_medianFilter(grayImg);
+    process = G_gray_medianFilter(grayImg);
 #elif defined(PLATFORM_ARM)
     process =
 #endif
     return process;
 }
-img_bool medianFilter_SortNet(Img_t *grayImg) {
+img_bool gray_medianFilter_SortNet(Img_t *grayImg) {
     img_bool process;
     // 校验参数
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
     }
 #if defined(PLATFORM_GENERIC)
-    process = G_medianFilter_SortNet(grayImg);
+    process = G_gray_medianFilter_SortNet(grayImg);
 #elif defined(PLATFORM_ARM)
     process =
 #endif
     return process;
 }
-img_bool meanFilter(Img_t *grayImg) {
+img_bool gray_meanFilter(Img_t *grayImg) {
     img_bool process;
     // 校验参数
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
     }
 #if defined(PLATFORM_GENERIC)
-    process = G_meanFilter(grayImg);
+    process = G_gray_meanFilter(grayImg);
 #elif defined(PLATFORM_ARM)
     process =
 #endif
@@ -260,7 +260,56 @@ img_bool gray_transform_equalizeHist_f(Img_t *grayImg) {
 }
 /*****************点运算灰度变换****************/
 
-/*****************HSV颜色识别********************/
+/*****************形态学运算********************/
+
+img_bool bin_morph_erosion(Img_t *binImg, uint8_t structElemSize) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(binImg, IMG_FMT_BIN8, img_true)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_bin_morph_erosion(binImg, structElemSize);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+
+img_bool bin_morph_dilation(Img_t *binImg, uint8_t structElemSize) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(binImg, IMG_FMT_BIN8, img_true)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_bin_morph_dilation(binImg, structElemSize);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+
+img_bool bin_morph_opening(Img_t *binImg, uint8_t structElemSize) {
+    img_bool process;
+    process = bin_morph_erosion(binImg, structElemSize);
+    if (process == img_false)
+        return process;
+    process = bin_morph_dilation(binImg, structElemSize);
+    return process;
+}
+
+img_bool bin_morph_closing(Img_t *binImg, uint8_t structElemSize) {
+    img_bool process;
+    process = bin_morph_dilation(binImg, structElemSize);
+    if (process == img_false)
+        return process;
+    process = bin_morph_erosion(binImg, structElemSize);
+    return process;
+}
+/*****************形态学运算********************/
+
+/*****************颜色识别********************/
 
 img_bool hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
                                HSV_Threshold *threshold) {
@@ -278,4 +327,20 @@ img_bool hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
 #endif
     return process;
 }
-/*****************HSV颜色识别********************/
+img_bool yuv_threshold_segment(Img_t *yuvImg, Img_t *binImg,
+                               YUV_Threshold *threshold) {
+    img_bool process;
+    // 校验参数
+    if (!img_paramsCheck(yuvImg, IMG_FMT_YUYV, img_true) ||
+        !img_paramsCheck(binImg, IMG_FMT_BIN8, img_true) ||
+        !img_sizeIsEqualCheck(yuvImg, binImg)) {
+        return img_false;
+    }
+#if defined(PLATFORM_GENERIC)
+    process = G_yuv_threshold_segment(yuvImg, binImg, threshold);
+#elif defined(PLATFORM_ARM)
+    process =
+#endif
+    return process;
+}
+/*****************颜色识别********************/

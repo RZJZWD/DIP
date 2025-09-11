@@ -198,6 +198,7 @@ void img_free(Img_t *src) {
         return;
     }
     DIP_align_free(src->img);
+    src->img = NULL;
 }
 /************DIP内存相关函数**************/
 
@@ -302,6 +303,78 @@ Img_t creatRoiImg(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
     img_memcpy(&RoiImg, &RoiWindow, 0);
     return RoiImg;
 }
+Img_t creatDownSampleRGB565Img(const Img_t *rgbImg, uint8_t scaleFactor,
+                               size_t alignment) {
+    Img_t dst = {0};
+    // 检查输入参数有效性
+    if (scaleFactor < 1 || rgbImg->width < scaleFactor ||
+        rgbImg->height < scaleFactor) {
+        return dst;
+    }
+    if (!img_paramsCheck(rgbImg, IMG_FMT_RGB565, img_true)) {
+        return dst;
+    }
+    // 计算降采样后的尺寸
+    uint16_t dst_width = rgbImg->width / scaleFactor;
+    uint16_t dst_height = rgbImg->height / scaleFactor;
+
+    // 创建目标图像
+    dst =
+        createEmptyAlignedImg(dst_width, dst_height, rgbImg->format, alignment);
+    if (!dst.img) {
+        return dst;
+    }
+    uint16_t *rgb = rgbImg->img;
+    uint16_t *dstImg = dst.img;
+    // RGB565图像降采样 - 使用平均值
+    for (uint16_t y = 0; y < dst_height; y++) {
+        for (uint16_t x = 0; x < dst_width; x++) {
+            uint32_t sum_r = 0, sum_g = 0, sum_b = 0;
+            uint16_t count = 0;
+
+            // 计算源图像中对应区块的平均值
+            for (uint8_t dy = 0; dy < scaleFactor; dy++) {
+                uint16_t src_y = y * scaleFactor + dy;
+                if (src_y >= rgbImg->height)
+                    continue;
+
+                for (uint8_t dx = 0; dx < scaleFactor; dx++) {
+                    uint16_t src_x = x * scaleFactor + dx;
+                    if (src_x >= rgbImg->width)
+                        continue;
+
+                    // 提取RGB565分量
+                    uint16_t pixel = rgb[src_x + src_y * (rgbImg->stride / 2)];
+                    // rgb565拓展到8位
+                    uint8_t r = util_rgb_convert_5_to_8((pixel >> 11) & 0x1f);
+                    uint8_t g = util_rgb_convert_6_to_8((pixel >> 5) & 0x3f);
+                    uint8_t b = util_rgb_convert_5_to_8((pixel) & 0x1f);
+
+                    sum_r += r;
+                    sum_g += g;
+                    sum_b += b;
+                    count++;
+                }
+            }
+
+            // 计算平均值并转换回RGB565
+            if (count > 0) {
+                uint8_t r_avg = sum_r / count;
+                uint8_t g_avg = sum_g / count;
+                uint8_t b_avg = sum_b / count;
+
+                // 转换回RGB565格式
+                uint16_t r_565 = util_rgb_convert_8_to_5(r_avg) << 11;
+                uint16_t g_565 = util_rgb_convert_8_to_6(g_avg) << 5;
+                uint16_t b_565 = util_rgb_convert_8_to_5(b_avg);
+
+                dstImg[x + y * (dst.stride / 2)] = r_565 | g_565 | b_565;
+            }
+        }
+    }
+
+    return dst;
+}
 /************创建图像函数*****************/
 
 /***********快速查表的方式转换颜色****************/
@@ -353,7 +426,8 @@ void init_log_lut(void) {
 
 /************统计*******************/
 
-img_bool img_getGrayHistogram(Img_t *grayImg, uint32_t *his, size_t his_size) {
+img_bool img_getGrayHistogram(const Img_t *grayImg, uint32_t *his,
+                              size_t his_size) {
     // 参数校验
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
@@ -371,28 +445,30 @@ img_bool img_getGrayHistogram(Img_t *grayImg, uint32_t *his, size_t his_size) {
     return img_true;
 }
 // 镜像处理边界
-static inline uint8_t get_pixel_with_mirroring(Img_t *img, int x, int y) {
+static inline uint8_t get_pixel_with_mirroring(const Img_t *img, int x, int y) {
     if (img == NULL)
         return img_false;
+    int width = img->width;
+    int height = img->height;
     // 处理x坐标边界
     if (x < 0) {
         x = -x - 1; // 镜像反射
-    } else if (x >= img->width) {
-        x = 2 * img->width - x - 1; // 镜像反射
+    } else if (x >= width) {
+        x = 2 * width - x - 1; // 镜像反射
     }
 
     // 处理y坐标边界
     if (y < 0) {
         y = -y - 1; // 镜像反射
-    } else if (y >= img->height) {
-        y = 2 * img->height - y - 1; // 镜像反射
+    } else if (y >= height) {
+        y = 2 * height - y - 1; // 镜像反射
     }
 
     // 返回处理后的像素值
     uint8_t *src = (uint8_t *)img->img;
     return src[y * img->stride + x];
 }
-img_bool img_extract_window(Img_t *img, int center_x, int center_y,
+img_bool img_extract_window(const Img_t *img, int center_x, int center_y,
                             int window_size, uint8_t *window) {
     if (img == NULL) {
         return img_false;
@@ -411,7 +487,7 @@ img_bool img_extract_window(Img_t *img, int center_x, int center_y,
     }
     return img_true;
 }
-img_bool img_get_gray_scope(Img_t *grayImg, uint8_t *max, uint8_t *min) {
+img_bool img_get_gray_scope(const Img_t *grayImg, uint8_t *max, uint8_t *min) {
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
     }
@@ -439,7 +515,7 @@ img_bool img_get_gray_scope(Img_t *grayImg, uint8_t *max, uint8_t *min) {
 
     return img_true;
 }
-img_bool img_calc_gary_NoNorm_CDF(Img_t *grayImg, uint32_t *CDFarr,
+img_bool img_calc_gary_NoNorm_CDF(const Img_t *grayImg, uint32_t *CDFarr,
                                   size_t CDFarr_size) {
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
@@ -462,9 +538,10 @@ img_bool img_calc_gary_NoNorm_CDF(Img_t *grayImg, uint32_t *CDFarr,
     }
     return img_true;
 }
-// #include <stdio.h>
 
-img_bool img_calc_gary_CDF(Img_t *grayImg, float *CDFarr, size_t CDFarr_size) {
+// #include <stdio.h>
+img_bool img_calc_gary_CDF(const Img_t *grayImg, float *CDFarr,
+                           size_t CDFarr_size) {
     if (!img_paramsCheck(grayImg, IMG_FMT_GRAY8, img_true)) {
         return img_false;
     }
@@ -487,6 +564,172 @@ img_bool img_calc_gary_CDF(Img_t *grayImg, float *CDFarr, size_t CDFarr_size) {
         // printf("cdf[%u]:%f\n", t, CDFarr[t]);
     }
     return img_true;
+}
+
+// #include <stdio.h>
+uint16_t img_find_connected_components(const Img_t *maskImg, BlockInfo_t *block,
+                                       uint16_t minArea) {
+    if (block == NULL) {
+        return 0;
+    }
+    uint16_t width = maskImg->width;
+    uint16_t height = maskImg->height;
+    uint16_t stride = maskImg->stride;
+    uint8_t *img = maskImg->img;
+    // 一般情况下，最大区域数不会超过图像总像素的1/4
+    uint32_t max_label = (stride * height) / 4;
+    // 初始化并查集
+    uint16_t parent[max_label];
+    uint8_t rank[max_label];
+    UnionFind_t uf;
+    unionFind_init(&uf, parent, rank, max_label);
+    // 初始化连通标记
+    uint16_t labels[stride * height];
+    memset(labels, 0, sizeof(labels)); // 初始化为0
+    uint16_t next_label = 1;
+    uint16_t blockNum = 0;
+    // 初始化连通块信息
+    BlockInfo_t temp_blocks[max_label];
+    //  第一遍扫描，分配标签并记录等价关系
+    for (uint16_t y = 0; y < height; y++) {
+        for (uint16_t x = 0; x < width; x++) {
+            uint32_t index = y * stride + x;
+            // 跳过背景元素
+            if (img[index] == 0) {
+                continue;
+            }
+            // 检查左边和上边的像素
+            uint16_t left_label = (x > 0) ? labels[index - 1] : 0;
+            uint16_t top_label = (y > 0) ? labels[index - stride] : 0;
+
+            if (left_label == 0 && top_label == 0) {
+                // 新标签
+                labels[index] = next_label;
+                temp_blocks[next_label].id = next_label;
+                temp_blocks[next_label].min_x = x;
+                temp_blocks[next_label].min_y = y;
+                temp_blocks[next_label].max_x = x;
+                temp_blocks[next_label].max_y = y;
+                temp_blocks[next_label].centroid_x = x;
+                temp_blocks[next_label].centroid_y = y;
+                temp_blocks[next_label].area = 1;
+                next_label++;
+            } else if (left_label != 0 && top_label == 0) {
+                // 继承左方标签
+                labels[index] = left_label;
+                temp_blocks[left_label].area++;
+                temp_blocks[left_label].centroid_x += x;
+                temp_blocks[left_label].centroid_y += y;
+                if (x < temp_blocks[left_label].min_x)
+                    temp_blocks[left_label].min_x = x;
+                if (x > temp_blocks[left_label].max_x)
+                    temp_blocks[left_label].max_x = x;
+                if (y < temp_blocks[left_label].min_y)
+                    temp_blocks[left_label].min_y = y;
+                if (y > temp_blocks[left_label].max_y)
+                    temp_blocks[left_label].max_y = y;
+            } else if (left_label == 0 && top_label != 0) {
+                // 继承上方标签
+                labels[index] = top_label;
+                temp_blocks[top_label].area++;
+                temp_blocks[top_label].centroid_x += x;
+                temp_blocks[top_label].centroid_y += y;
+                if (x < temp_blocks[top_label].min_x)
+                    temp_blocks[top_label].min_x = x;
+                if (x > temp_blocks[top_label].max_x)
+                    temp_blocks[top_label].max_x = x;
+                if (y < temp_blocks[top_label].min_y)
+                    temp_blocks[top_label].min_y = y;
+                if (y > temp_blocks[top_label].max_y)
+                    temp_blocks[top_label].max_y = y;
+            } else {
+                // 左方和上方都有标签，取较小值并记录等价关系
+                uint16_t min_label =
+                    (left_label < top_label) ? left_label : top_label;
+                labels[index] = min_label;
+                temp_blocks[min_label].area++;
+                temp_blocks[min_label].centroid_x += x;
+                temp_blocks[min_label].centroid_y += y;
+                if (x < temp_blocks[min_label].min_x)
+                    temp_blocks[min_label].min_x = x;
+                if (x > temp_blocks[min_label].max_x)
+                    temp_blocks[min_label].max_x = x;
+                if (y < temp_blocks[min_label].min_y)
+                    temp_blocks[min_label].min_y = y;
+                if (y > temp_blocks[min_label].max_y)
+                    temp_blocks[min_label].max_y = y;
+
+                // 记录等价关系
+                if (left_label != top_label) {
+                    unionFind_union(&uf, left_label, top_label);
+                }
+            }
+        }
+    }
+    // // 第一遍扫描后，打印 labels 数组
+    // printf("Labels array:\n");
+    // for (uint16_t y = 0; y < height; y++) {
+    //     for (uint16_t x = 0; x < width; x++) {
+    //         uint32_t index = y * stride + x;
+    //         printf("%d ", labels[index]);
+    //     }
+    //     printf("\n");
+    // }
+    // // 打印 next_label
+    // printf("next_label: %d\n", next_label);
+
+    // // 在合并等价区域前添加调试输出
+    // printf("Before merging:\n");
+    // for (uint16_t i = 1; i < next_label; i++) {
+    //     printf("Label %d: area=%d, centroid=(%d,%d), bbox=(%d,%d)-(%d,%d)\n",
+    //     i,
+    //            temp_blocks[i].area, temp_blocks[i].centroid_x,
+    //            temp_blocks[i].centroid_y, temp_blocks[i].min_x,
+    //            temp_blocks[i].min_y, temp_blocks[i].max_x,
+    //            temp_blocks[i].max_y);
+    // }
+
+    // 重新映射标签并合并等价区域
+    for (uint16_t i = 1; i < next_label; i++) {
+        uint16_t root = unionFind_find(&uf, i);
+        if (root != i) {
+            // 合并到根区域
+            temp_blocks[root].area += temp_blocks[i].area;
+            temp_blocks[root].centroid_x += temp_blocks[i].centroid_x;
+            temp_blocks[root].centroid_y += temp_blocks[i].centroid_y;
+
+            if (temp_blocks[i].min_x < temp_blocks[root].min_x)
+                temp_blocks[root].min_x = temp_blocks[i].min_x;
+            if (temp_blocks[i].min_y < temp_blocks[root].min_y)
+                temp_blocks[root].min_y = temp_blocks[i].min_y;
+            if (temp_blocks[i].max_x > temp_blocks[root].max_x)
+                temp_blocks[root].max_x = temp_blocks[i].max_x;
+            if (temp_blocks[i].max_y > temp_blocks[root].max_y)
+                temp_blocks[root].max_y = temp_blocks[i].max_y;
+        }
+    }
+    // // 在合并等价区域后添加调试输出
+    // printf("After merging:\n");
+    // for (uint16_t i = 1; i < next_label; i++) {
+    //     uint16_t root = unionFind_find(&uf, i);
+    //     printf("Label %d -> Root %d: area=%d\n", i, root,
+    //            temp_blocks[root].area);
+    // }
+    // 计算质心并过滤小区域
+    for (uint16_t i = 1; i < next_label; i++) {
+        uint16_t root = unionFind_find(&uf, i);
+        if (root == i && temp_blocks[i].area >= minArea) {
+            // 计算质心
+            temp_blocks[i].centroid_x /= temp_blocks[i].area;
+            temp_blocks[i].centroid_y /= temp_blocks[i].area;
+
+            // 添加到结果
+            block[blockNum++] = temp_blocks[i];
+            if (blockNum >= max_label)
+                break; // 防止溢出
+        }
+    }
+    return blockNum;
 }
 /************统计*******************/
 
@@ -571,6 +814,52 @@ uint8_t quickSelectTopK(uint8_t arr[], int left, int right, int k) {
         } else {
             right = pivotIndex - 1;
         }
+    }
+}
+
+img_bool unionFind_init(UnionFind_t *uf, uint16_t parent[], uint8_t rank[],
+                        uint16_t capacity) {
+    // 参数校验
+    if (uf == NULL || parent == NULL || rank == NULL || capacity == 0) {
+        return img_false;
+    }
+    uf->capacity = capacity;
+    uf->parent = parent;
+    uf->rank = rank;
+    for (uint16_t i = 0; i < capacity; i++) {
+        uf->parent[i] = i;
+        uf->rank[i] = 0;
+    }
+    return img_true;
+}
+uint16_t unionFind_find(UnionFind_t *uf, uint16_t x) {
+    if (uf == NULL || x >= uf->capacity) {
+        return x;
+    }
+    while (uf->parent[x] != x) {
+        uf->parent[x] = uf->parent[uf->parent[x]]; // 路径压缩
+        x = uf->parent[x];
+    }
+    return x;
+}
+void unionFind_union(UnionFind_t *uf, uint16_t x, uint16_t y) {
+    // 边界检查
+    if (x >= uf->capacity || y >= uf->capacity)
+        return;
+    uint16_t rootx = unionFind_find(uf, x);
+    uint16_t rooty = unionFind_find(uf, y);
+
+    if (rootx == rooty) {
+        return;
+    }
+    // 按秩合并
+    if (uf->rank[rootx] < uf->rank[rooty]) {
+        uf->parent[rootx] = rooty;
+    } else if (uf->rank[rootx] > uf->rank[rooty]) {
+        uf->parent[rooty] = rootx;
+    } else {
+        uf->parent[rooty] = rootx;
+        uf->rank[rootx]++;
     }
 }
 /***************算法工具****************/

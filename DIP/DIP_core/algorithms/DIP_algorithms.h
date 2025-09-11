@@ -80,28 +80,28 @@ img_bool rgb565_to_hsv24(Img_t *rgbImg, Img_t *hsvImg);
  * @param pepper_prob  椒（黑色）噪声概率
  * @return img_bool 处理成功返回img_true
  */
-img_bool add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
-                               double pepper_prob);
+img_bool gray_add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
+                                    double pepper_prob);
 /**
  * @brief 中值滤波，3x3矩阵，快速选择算法，边界镜像处理
  * @param grayImg 灰度图
  * @return img_bool 处理成功返回img_true
  */
-img_bool medianFilter(Img_t *grayImg);
+img_bool gray_medianFilter(Img_t *grayImg);
 
 /**
  * @brief 快速中值滤波，3x3矩阵，排序网络，边界镜像处理
  * @param grayImg 灰度图
  * @return img_bool 处理成功返回img_true
  */
-img_bool medianFilter_SortNet(Img_t *grayImg);
+img_bool gray_medianFilter_SortNet(Img_t *grayImg);
 
 /**
  * @brief 均值滤波
  * @param grayImg 灰度图
  * @return img_bool 处理成功返回img_true
  */
-img_bool meanFilter(Img_t *grayImg);
+img_bool gray_meanFilter(Img_t *grayImg);
 /*****************点运算图像平滑****************/
 
 /*****************点运算灰度变换****************/
@@ -138,7 +138,43 @@ img_bool gray_transform_equalizeHist(Img_t *grayImg);
 img_bool gray_transform_equalizeHist_f(Img_t *grayImg);
 /*****************点运算灰度变换****************/
 
-/*****************HSV颜色识别********************/
+/*****************形态学运算********************/
+
+/**
+ * @brief 二值腐蚀
+ * @param binImg 二值图像
+ * @param structElemSize 只支持矩形结构元素，3x3矩形传入3
+ * @return img_bool
+ */
+img_bool bin_morph_erosion(Img_t *binImg, uint8_t structElemSize);
+
+/**
+ * @brief 二值膨胀
+ * @param binImg 二值图像
+ * @param structElemSize 只支持矩形结构元素，3x3矩形传入3
+ * @return img_bool
+ */
+img_bool bin_morph_dilation(Img_t *binImg, uint8_t structElemSize);
+
+/**
+ * @brief 二值开运算，先腐蚀后膨胀，
+ * @param binImg 二值图像
+ * @param structElemSize 只支持矩形结构元素，3x3矩形传入3
+ * @return img_bool
+ */
+img_bool bin_morph_opening(Img_t *binImg, uint8_t structElemSize);
+
+/**
+ * @brief 二值闭运算，先膨胀后腐蚀
+ * @param binImg 二值图像
+ * @param structElemSize 只支持矩形结构元素，3x3矩形传入3
+ * @return img_bool
+ */
+img_bool bin_morph_closing(Img_t *binImg, uint8_t structElemSize);
+
+/*****************形态学运算********************/
+
+/*****************颜色识别********************/
 
 /**
  * @brief hsv阈值分割，目标像素白，背景像素黑
@@ -149,7 +185,16 @@ img_bool gray_transform_equalizeHist_f(Img_t *grayImg);
  */
 img_bool hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
                                HSV_Threshold *threshold);
-/*****************HSV颜色识别********************/
+/**
+ * @brief yuv阈值分割，目标像素白，背景像素黑
+ * @param hsvImg hsv图像
+ * @param binImg 二值图像
+ * @param threshold hsv阈值
+ * @return img_bool
+ */
+img_bool yuv_threshold_segment(Img_t *yuvImg, Img_t *binImg,
+                               YUV_Threshold *threshold);
+/*****************颜色识别********************/
 
 #ifdef __cplusplus
 }

@@ -42,7 +42,7 @@ typedef void (*util_ErrorOutputFunc)(char *file, int line,
  * @brief 计算目标图像的步长，只用到Img_t的宽度和颜色格式
  * @param img 目标图像
  * @param alignment
- * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_def.h
+ * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_type.h
  * @return 目标图像的步长
  */
 size_t calculateImgStride(Img_t *img, size_t alignment);
@@ -74,7 +74,7 @@ void img_free(Img_t *src);
  * @param height    图像高度，严格等于原图宽度
  * @param format    图像颜色格式，目前支持八位灰度GRAY8，十六位真色彩RGB565
  * @param alignment
- * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_def.h
+ * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_type.h
  * @return
  * 返回字节对齐且填充行的图像
  */
@@ -88,7 +88,7 @@ Img_t createAlignedImg(void *srcData, uint16_t width, uint16_t height,
  * @param height    图像高度，严格等于原图宽度
  * @param format    图像颜色格式，目前支持八位灰度GRAY8，十六位真色彩RGB565
  * @param alignment
- * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_def.h，不对齐就选1
+ * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_type.h，不对齐就选1
  * @return
  * 返回字节对齐且填充行的图像img对象
  */
@@ -112,19 +112,22 @@ Img_t openRoiWindow(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
  * @param y ROI区域左上角y坐标
  * @param width ROI区域宽度
  * @param height ROI区域高度
+ * @param alignment
+ * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_type.h，不对齐就选1
  * @return img_t对象
  */
 Img_t creatRoiImg(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
                   uint16_t height, size_t alignment);
 /**
- * @brief 检查图像参数结构体，颜色，图像指针合法性
- * @param img 图像对象
- * @param PixelFormat 颜色格式，设置为0则是不检查颜色
- * @param isCheckData 是否检查图像数据指针
- * @param alignment 图像对齐字节，建议与原图保持一致
- * @return
+ * @brief 创建RGB565降采样图片，结束时需要调用img_free()
+ * @param src 原图
+ * @param scaleFactor 降采样系数，尺寸缩小到原来的scaleFactor倍
+ * @param alignment
+ * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_type.h，不对齐就选1
+ * @return Img_t图像
  */
-
+Img_t creatDownSampleRGB565Img(const Img_t *rgbImg, uint8_t scaleFactor,
+                               size_t alignment);
 /*************错误信息处理************/
 
 /**
@@ -138,8 +141,11 @@ util_ErrorCode util_getErrCode(void);
  * @param func 函数
  */
 void util_setErrorOutput(util_ErrorOutputFunc func);
+
 /**
  * @brief 默认错误输出函数，printf方式
+ * @param file 文件名
+ * @param line 行号
  * @param error 错误码
  * @param info 自定义附加信息，没有则传入NO_INFO
  */
@@ -168,12 +174,7 @@ img_bool img_sizeIsEqualCheck(const Img_t *img1, const Img_t *img2);
  * @return 合法返回img_true，不合法返回img_false
  */
 img_bool img_formatIsEqualCheck(const Img_t *img1, const Img_t *img2);
-// /**
-//  * @brief 检查hsv阈值参数是否在范围内
-//  * @param threshold hsv阈值
-//  * @return img_bool
-//  */
-// img_bool img_hsvThresholdCheck(HSV_Threshold *threshold);
+/*************错误信息处理************/
 
 /************创建颜色查表***********/
 
@@ -200,6 +201,7 @@ img_bool is_log_lut_initialized(void);
  * @brief 初始化对数变换查找表（LUT）缩放常数c=1
  */
 void init_log_lut(void);
+/************创建颜色查表***********/
 
 /************统计*******************/
 
@@ -210,7 +212,8 @@ void init_log_lut(void);
  * @param his_size 灰度直方图大小，sizeof(his) / sizeof(his[0])
  * @return img_bool 成功返回img_true
  */
-img_bool img_getGrayHistogram(Img_t *grayImg, uint32_t *his, size_t his_size);
+img_bool img_getGrayHistogram(const Img_t *grayImg, uint32_t *his,
+                              size_t his_size);
 
 /**
  * @brief 获取window_size大小的窗内指定位置像素，边界使用镜像处理
@@ -218,10 +221,10 @@ img_bool img_getGrayHistogram(Img_t *grayImg, uint32_t *his, size_t his_size);
  * @param center_x 待处理像素的x坐标
  * @param center_y 待处理像素的y坐标
  * @param window_size 窗大小，3x3窗口传入3，5x5窗口传入5
- * @param window 保存窗内像素的数组，大小一定要符合window_size
+ * @param window 保存窗内像素的数组，大小为window_size^2
  * @return img_bool 成功返回img_true
  */
-img_bool img_extract_window(Img_t *img, int center_x, int center_y,
+img_bool img_extract_window(const Img_t *img, int center_x, int center_y,
                             int window_size, uint8_t *window);
 
 /**
@@ -231,7 +234,7 @@ img_bool img_extract_window(Img_t *img, int center_x, int center_y,
  * @param min 存储灰度最小值
  * @return * uint8_t
  */
-img_bool img_get_gray_scope(Img_t *grayImg, uint8_t *max, uint8_t *min);
+img_bool img_get_gray_scope(const Img_t *grayImg, uint8_t *max, uint8_t *min);
 /**
  * @brief
  * 计算未归一化的灰度累积像素数，32位存储，使用时请手动归一化到概率，适合小图像
@@ -241,7 +244,7 @@ img_bool img_get_gray_scope(Img_t *grayImg, uint8_t *max, uint8_t *min);
  * sizeof(U32_CDF[0])
  * @return img_bool
  */
-img_bool img_calc_gary_NoNorm_CDF(Img_t *grayImg, uint32_t *CDFarr,
+img_bool img_calc_gary_NoNorm_CDF(const Img_t *grayImg, uint32_t *CDFarr,
                                   size_t CDFarr_size);
 /**
  * @brief 计算归一化的灰度累积像素数
@@ -251,7 +254,19 @@ img_bool img_calc_gary_NoNorm_CDF(Img_t *grayImg, uint32_t *CDFarr,
  * sizeof(CDF[0])
  * @return img_bool
  */
-img_bool img_calc_gary_CDF(Img_t *grayImg, float *CDFarr, size_t CDFarr_size);
+img_bool img_calc_gary_CDF(const Img_t *grayImg, float *CDFarr,
+                           size_t CDFarr_size);
+
+/**
+ * @brief 寻找连通区域，四连通
+ * @param maskImg 二值掩码图像
+ * @param block 连通块
+ * @param blockNum 连通数量
+ * @param minArea 连通区域最小尺寸
+ * @return 连通区数量
+ */
+uint16_t img_find_connected_components(const Img_t *maskImg, BlockInfo_t *block,
+                                       uint16_t minArea);
 /***************算法工具*************** */
 
 /**
@@ -260,6 +275,13 @@ img_bool img_calc_gary_CDF(Img_t *grayImg, float *CDFarr, size_t CDFarr_size);
  * @param b 数组b
  */
 void utils_swapU8(uint8_t *a, uint8_t *b);
+
+/**
+ * @brief 3x3排序网络
+ * @param arr 传入数组并排序
+ */
+void sorting_network_9(uint8_t arr[9]);
+
 /**
  * @brief 快速选择第k大的元素，lomuto划分
  * @param arr 数组
@@ -271,11 +293,31 @@ void utils_swapU8(uint8_t *a, uint8_t *b);
 uint8_t quickSelectTopK(uint8_t arr[], int left, int right, int k);
 
 /**
- * @brief 3x3排序网络
- * @param arr 传入数组并排序
+ * @brief 初始化并查集
+ * @param uf 并查集数据结构体
+ * @param parent 父节点数组指针
+ * @param rank 秩数组，也就是树的层数
+ * @param capacity 容量=数组大小
+ * @return img_bool
  */
-void sorting_network_9(uint8_t arr[9]);
+img_bool unionFind_init(UnionFind_t *uf, uint16_t parent[], uint8_t rank[],
+                        uint16_t capacity);
 
+/**
+ * @brief 并查集寻找根节点，带路径压缩
+ * @param uf 并查集数据结构体
+ * @param x 子节点
+ * @return 根节点索引
+ */
+uint16_t unionFind_find(UnionFind_t *uf, uint16_t x);
+
+/**
+ * @brief 并查集合并
+ * @param uf 并查集数据结构体
+ * @param x 合并集1
+ * @param y 合并集2
+ */
+void unionFind_union(UnionFind_t *uf, uint16_t x, uint16_t y);
 /***************字节处理工具************/
 // 定义内联函数进行RGB565到RGB888的转换
 /**
@@ -340,6 +382,7 @@ uint8_t util_min_8bit(uint8_t a, uint8_t b);
 /***************位图压缩****************/
 
 /***************位图压缩****************/
+
 #ifdef __cplusplus
 }
 #endif

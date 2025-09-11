@@ -326,8 +326,8 @@ img_bool G_rgb565_to_hsv24(Img_t *rgbImg, Img_t *hsvImg) {
 
 /*****************点运算图像平滑****************/
 
-img_bool G_add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
-                                 double pepper_prob) {
+img_bool G_gray_add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
+                                      double pepper_prob) {
 
     uint8_t *gray = (uint8_t *)grayImg->img;
     for (uint16_t y = 0; y < grayImg->height; y++) {
@@ -344,7 +344,7 @@ img_bool G_add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
     return img_true;
 }
 
-img_bool G_medianFilter(Img_t *grayImg) {
+img_bool G_gray_medianFilter(Img_t *grayImg) {
     // 参数有效性检查
     if (!grayImg || !grayImg->img || grayImg->format != IMG_FMT_GRAY8) {
         return img_false;
@@ -384,7 +384,7 @@ img_bool G_medianFilter(Img_t *grayImg) {
     return img_true;
 }
 
-img_bool G_medianFilter_SortNet(Img_t *grayImg) { // 参数有效性检查
+img_bool G_gray_medianFilter_SortNet(Img_t *grayImg) { // 参数有效性检查
     if (!grayImg || !grayImg->img || grayImg->format != IMG_FMT_GRAY8) {
         return img_false;
     }
@@ -421,7 +421,7 @@ img_bool G_medianFilter_SortNet(Img_t *grayImg) { // 参数有效性检查
     return img_true;
 }
 
-img_bool G_meanFilter(Img_t *grayImg) {
+img_bool G_gray_meanFilter(Img_t *grayImg) {
     if (!grayImg || !grayImg->img || grayImg->format != IMG_FMT_GRAY8) {
         return img_false;
     }
@@ -594,7 +594,120 @@ img_bool G_gray_transform_equalizeHist_f(Img_t *grayImg) {
 }
 /*****************点运算灰度变换****************/
 
-/*****************HSV颜色识别********************/
+/*****************形态学运算********************/
+
+/**
+ * @brief 匹配操作，当目标与结构元素完全重合时，返回前景WHITE_BIN
+ * @param img 图像数据
+ * @param structElement 结构元素
+ * @param size 图像和结构元素大小
+ */
+static inline uint8_t G_match(uint8_t *img, uint8_t *structElement,
+                              size_t size) {
+    uint8_t match = WHITE_BIN;
+    for (uint16_t i = 0; i < size; i++) {
+        // 任意点与结构元素不匹配
+        if (img[i] != structElement[i]) {
+            match = BLACK_BIN;
+            break;
+        }
+    }
+    return match;
+}
+
+/**
+ * @brief 击中操作，当目标与结构元素有任意点重合时，返回前景WHITE_BIN
+ * @param img 图像数据
+ * @param structElement 结构元素
+ * @param size 图像和结构元素大小
+ */
+static inline uint8_t G_hit(uint8_t *img, uint8_t *structElement, size_t size) {
+    uint8_t hit = BLACK_BIN;
+    for (uint8_t i = 0; i < size; i++) {
+        // 任意点与结构元素相等
+        if (img[i] == structElement[i]) {
+            hit = WHITE_BIN;
+            break;
+        }
+    }
+    return hit;
+}
+img_bool G_bin_morph_erosion(Img_t *binImg, uint8_t structElemSize) {
+    if (structElemSize == 0 || (structElemSize % 2) == 0) {
+        return img_false; // 结构元素大小必须为奇数
+    }
+    // 创建结构元素
+    uint16_t structElementArae = structElemSize * structElemSize;
+    uint8_t structElement[structElementArae];
+    memset(structElement, WHITE_BIN, sizeof(structElement));
+
+    // 初始化临时数组存储结果
+    uint8_t *bin = binImg->img;
+    uint8_t *dst =
+        (uint8_t *)malloc(binImg->height * binImg->stride * sizeof(uint8_t));
+    if (!dst) {
+        return img_false;
+    }
+    memset(dst, WHITE_BIN, binImg->height * binImg->width);
+
+    for (uint16_t y = 0; y < binImg->height; y++) {
+        for (uint16_t x = 0; x < binImg->width; x++) {
+            // 提取structElemSize x structElemSize窗
+            uint8_t imgWindow[structElementArae];
+            img_extract_window(binImg, x, y, structElemSize, imgWindow);
+            dst[x + y * binImg->stride] =
+                G_match(imgWindow, structElement, structElementArae);
+        }
+    }
+
+    // 将结果复制回原图像，考虑步长
+    for (uint16_t y = 0; y < binImg->height; y++) {
+        memcpy(&bin[y * binImg->stride], &dst[y * binImg->stride],
+               binImg->width * sizeof(uint8_t));
+    }
+    free(dst);
+    return img_true;
+}
+
+img_bool G_bin_morph_dilation(Img_t *binImg, uint8_t structElemSize) {
+    if (structElemSize == 0 || (structElemSize % 2) == 0) {
+        return img_false; // 结构元素大小必须为奇数
+    }
+    // 创建结构元素
+    uint16_t structElementArae = structElemSize * structElemSize;
+    uint8_t structElement[structElementArae];
+    memset(structElement, WHITE_BIN, sizeof(structElement));
+
+    // 初始化临时数组存储结果
+    uint8_t *bin = binImg->img;
+    uint8_t *dst =
+        (uint8_t *)malloc(binImg->height * binImg->stride * sizeof(uint8_t));
+    if (!dst) {
+        return img_false;
+    }
+    memset(dst, WHITE_BIN, binImg->height * binImg->width);
+
+    for (uint16_t y = 0; y < binImg->height; y++) {
+        for (uint16_t x = 0; x < binImg->width; x++) {
+            // 提取structElemSize x structElemSize窗
+            uint8_t imgWindow[structElementArae];
+            img_extract_window(binImg, x, y, structElemSize, imgWindow);
+            dst[x + y * binImg->stride] =
+                G_hit(imgWindow, structElement, structElementArae);
+        }
+    }
+
+    // 将结果复制回原图像，考虑步长
+    for (uint16_t y = 0; y < binImg->height; y++) {
+        memcpy(&bin[y * binImg->stride], &dst[y * binImg->stride],
+               binImg->width * sizeof(uint8_t));
+    }
+    free(dst);
+    return img_true;
+}
+/*****************形态学运算********************/
+
+/*****************颜色识别********************/
 
 img_bool G_hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
                                  HSV_Threshold *threshold) {
@@ -634,4 +747,47 @@ img_bool G_hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
 
     return img_true;
 }
-/*****************HSV颜色识别********************/
+img_bool G_yuv_threshold_segment(Img_t *yuvImg, Img_t *binImg,
+                                 YUV_Threshold *threshold) {
+    if (threshold == NULL) {
+        return img_false;
+    }
+    uint16_t width = yuvImg->width;
+    uint16_t height = yuvImg->height;
+    uint8_t *yuv = yuvImg->img;
+    uint8_t *bin = binImg->img;
+    for (uint16_t y = 0; y < height; y++) {
+        for (uint16_t x = 0; x < width; x += 2) {
+            // 提取YUV422分量并去偏移
+            uint8_t Y0 = (yuv[x * 2 + 0]);
+            uint8_t U = (yuv[x * 2 + 1]);
+            uint8_t Y1 = (yuv[x * 2 + 2]);
+            uint8_t V = (yuv[x * 2 + 3]);
+
+            // 检测第一个像素是否在阈值内
+            if (Y0 >= threshold->y_min && Y0 <= threshold->y_max &&
+                U >= threshold->u_min && U <= threshold->u_max &&
+                V >= threshold->v_min && V <= threshold->v_max) {
+                // 目标像素
+                bin[x] = WHITE_BIN;
+            } else {
+                bin[x] = BLACK_BIN;
+            }
+            // 检测第二个像素是否在阈值内
+            if (Y1 >= threshold->y_min && Y1 <= threshold->y_max &&
+                U >= threshold->u_min && U <= threshold->u_max &&
+                V >= threshold->v_min && V <= threshold->v_max) {
+                // 目标像素
+                bin[x + 1] = WHITE_BIN;
+            } else {
+                bin[x + 1] = BLACK_BIN;
+            }
+        }
+        yuv += yuvImg->stride;
+        bin += binImg->stride;
+    }
+
+    return img_true;
+}
+
+/*****************颜色识别********************/
