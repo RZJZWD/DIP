@@ -17,6 +17,7 @@
         "dip.h": "c",
         "type_traits": "c",
         "compare": "c",
-        "rcimg2.h": "c"
+        "rcimg2.h": "c",
+        "arm_algo.h": "c"
     }
 }

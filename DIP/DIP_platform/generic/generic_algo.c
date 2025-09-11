@@ -596,42 +596,6 @@ img_bool G_gray_transform_equalizeHist_f(Img_t *grayImg) {
 
 /*****************形态学运算********************/
 
-/**
- * @brief 匹配操作，当目标与结构元素完全重合时，返回前景WHITE_BIN
- * @param img 图像数据
- * @param structElement 结构元素
- * @param size 图像和结构元素大小
- */
-static inline uint8_t G_match(uint8_t *img, uint8_t *structElement,
-                              size_t size) {
-    uint8_t match = WHITE_BIN;
-    for (uint16_t i = 0; i < size; i++) {
-        // 任意点与结构元素不匹配
-        if (img[i] != structElement[i]) {
-            match = BLACK_BIN;
-            break;
-        }
-    }
-    return match;
-}
-
-/**
- * @brief 击中操作，当目标与结构元素有任意点重合时，返回前景WHITE_BIN
- * @param img 图像数据
- * @param structElement 结构元素
- * @param size 图像和结构元素大小
- */
-static inline uint8_t G_hit(uint8_t *img, uint8_t *structElement, size_t size) {
-    uint8_t hit = BLACK_BIN;
-    for (uint8_t i = 0; i < size; i++) {
-        // 任意点与结构元素相等
-        if (img[i] == structElement[i]) {
-            hit = WHITE_BIN;
-            break;
-        }
-    }
-    return hit;
-}
 img_bool G_bin_morph_erosion(Img_t *binImg, uint8_t structElemSize) {
     if (structElemSize == 0 || (structElemSize % 2) == 0) {
         return img_false; // 结构元素大小必须为奇数
@@ -656,7 +620,7 @@ img_bool G_bin_morph_erosion(Img_t *binImg, uint8_t structElemSize) {
             uint8_t imgWindow[structElementArae];
             img_extract_window(binImg, x, y, structElemSize, imgWindow);
             dst[x + y * binImg->stride] =
-                G_match(imgWindow, structElement, structElementArae);
+                img_match_8bit(imgWindow, structElement, structElementArae);
         }
     }
 
@@ -693,7 +657,7 @@ img_bool G_bin_morph_dilation(Img_t *binImg, uint8_t structElemSize) {
             uint8_t imgWindow[structElementArae];
             img_extract_window(binImg, x, y, structElemSize, imgWindow);
             dst[x + y * binImg->stride] =
-                G_hit(imgWindow, structElement, structElementArae);
+                img_hit_8bit(imgWindow, structElement, structElementArae);
         }
     }
 

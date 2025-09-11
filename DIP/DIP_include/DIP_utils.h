@@ -267,6 +267,35 @@ img_bool img_calc_gary_CDF(const Img_t *grayImg, float *CDFarr,
  */
 uint16_t img_find_connected_components(const Img_t *maskImg, BlockInfo_t *block,
                                        uint16_t minArea);
+
+/**
+ * @brief 恢复单个连通区信息块
+ * @param block 连通区信息块
+ * @param scaleFactor 降采样系数
+ * @param originalWidth 原图宽度
+ * @param originalHeight 原图高度
+ * @param checkBoundary 是否校验边界，img_true校验
+ * @return * BlockInfo_t
+ */
+BlockInfo_t restoreOneBlockInfo(const BlockInfo_t *block, uint8_t scaleFactor,
+                                uint16_t originalWidth, uint16_t originalHeight,
+                                img_bool checkBoundary);
+
+/**
+ * @brief 批量恢复连通区信息块
+ * @param blocks 连通区信息块
+ * @param numBlocks 色块数量
+ * @param scaleFactor 降采样系数
+ * @param originalWidth 原图宽度
+ * @param originalHeight 原图高度
+ * @param restoredBlocks 恢复后的连通区信息块，大小一般为色块数量
+ * @param checkBoundary 是否校验边界，img_true校验
+ * @return * void
+ */
+void restoreBlocksInfo(BlockInfo_t *blocks, uint16_t numBlocks,
+                       uint8_t scaleFactor, uint16_t originalWidth,
+                       uint16_t originalHeight, BlockInfo_t *restoredBlocks,
+                       img_bool checkBoundary);
 /***************算法工具*************** */
 
 /**
@@ -377,6 +406,22 @@ uint8_t util_max_8bit(uint8_t a, uint8_t b);
  * @return 最小值
  */
 uint8_t util_min_8bit(uint8_t a, uint8_t b);
+
+/**
+ * @brief 匹配操作，当目标与结构元素完全重合时，返回前景WHITE_BIN
+ * @param img 图像数据
+ * @param structElement 结构元素
+ * @param size 图像和结构元素大小
+ */
+uint8_t img_match_8bit(uint8_t *img, uint8_t *structElement, size_t size);
+
+/**
+ * @brief 击中操作，当目标与结构元素有任意点重合时，返回前景WHITE_BIN
+ * @param img 图像数据
+ * @param structElement 结构元素
+ * @param size 图像和结构元素大小
+ */
+uint8_t img_hit_8bit(uint8_t *img, uint8_t *structElement, size_t size);
 /***************字节处理工具************/
 
 /***************位图压缩****************/

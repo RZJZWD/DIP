@@ -13,7 +13,7 @@
 #define HEIGHT 176
 const HSV_Threshold green_threshold = {
     .h_min = 60,  // 色相下限（覆盖黄绿色）
-    .h_max = 150, // 色相上限（覆盖青绿色）
+    .h_max = 120, // 色相上限（覆盖青绿色）
     .s_min = 80,  // 饱和下限（允许浅绿）
     .s_max = 255, // 饱和上限（纯绿色）
     .v_min = 80,  // 明度下限（允许暗绿）
@@ -178,49 +178,65 @@ int main(int argc, char *argv[]) {
     //  绘制文字
     LCD_DrawString(0, 0, "SDL2 LCD Simulator", BLACK, WHITE, FONT_SIZE_16);
 
-    // 图像处理
+    // 创建rgb图像
     Img_t rgbImg = createAlignedImg((void *)gImage_RCimg2, WIDTH, HEIGHT,
                                     IMG_FMT_RGB565, ALIGNMENT);
-
     printf("rgbImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            rgbImg.img, rgbImg.stride, rgbImg.width, rgbImg.height);
-    // LCD_DrawImage(rgbImg.img, rgbImg.width, rgbImg.height, 20, 20);
-    Img_t ROIrgbImg = creatRoiImg(&rgbImg, 0, 0, WIDTH, HEIGHT, ALIGNMENT);
-    // // 纯绿色图像
-    // Img_t ROIrgbImg =
-    //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_RGB565,
-    //     ALIGNMENT);
-    // img_memset(&ROIrgbImg, 0x23);
+    LCD_DrawImage(rgbImg.img, rgbImg.width, rgbImg.height, 20, 300);
+
+    // rgb图像降采样，2倍
+    Img_t downRGB = creatDownSampleRGB565Img(&rgbImg, 2, ALIGNMENT);
+    LCD_DrawImage(downRGB.img, downRGB.width, downRGB.height, 20, 20);
+    // img_free(&rgbImg);
+    // 裁剪downRGB
+    Img_t ROIrgbImg =
+        creatRoiImg(&downRGB, 0, 0, downRGB.width, downRGB.height, ALIGNMENT);
     printf("ROIrgbImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            ROIrgbImg.img, ROIrgbImg.stride, ROIrgbImg.width, ROIrgbImg.height);
-    // LCD_DrawImage(ROIrgbImg.img, ROIrgbImg.width, ROIrgbImg.height, 20, 20);
+    LCD_DrawImage(ROIrgbImg.img, ROIrgbImg.width, ROIrgbImg.height, 20, 120);
+    img_free(&downRGB);
     LCD_Refresh();
 
-    Img_t hsvImg =
-        createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_HSV24, ALIGNMENT);
+    // rgb转hsv并根据颜色阈值生成掩码图像
+    Img_t hsvImg = createEmptyAlignedImg(ROIrgbImg.width, ROIrgbImg.height,
+                                         IMG_FMT_HSV24, ALIGNMENT);
     printf("hsvImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            hsvImg.img, hsvImg.stride, hsvImg.width, hsvImg.height);
     rgb565_to_hsv24(&ROIrgbImg, &hsvImg);
-    Img_t hsv2binImg =
-        createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_BIN8, ALIGNMENT);
+    Img_t hsv2binImg = createEmptyAlignedImg(hsvImg.width, hsvImg.height,
+                                             IMG_FMT_BIN8, ALIGNMENT);
     printf("hsv2binImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            hsv2binImg.img, hsv2binImg.stride, hsv2binImg.width,
            hsv2binImg.height);
-    hsv_threshold_segment(&hsvImg, &hsv2binImg, &red_threshold);
-
+    hsv_threshold_segment(&hsvImg, &hsv2binImg, &green_threshold);
+    // 形态学去噪
     bin_morph_closing(&hsv2binImg, 3);
     bin_morph_opening(&hsv2binImg, 3);
+    LCD_DrawBinaryImage_8Bit(hsv2binImg.img, hsv2binImg.width,
+                             hsv2binImg.height, 20, 220);
     LCD_Refresh();
-    // Img_t yuvImg =
-    //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_YUYV, ALIGNMENT);
-    // rgb565_to_yuv422(&rgbImg, &yuvImg);
-    // yuv_threshold_segment(&yuvImg, &hsv2binImg, &green_threshold_yuv);
-    // bin_morph_closing(&hsv2binImg, 3);
-    // bin_morph_opening(&hsv2binImg, 3);
-    LCD_DrawBinaryImage_8Bit(hsv2binImg.img, WIDTH, HEIGHT, 20, 300);
-    LCD_Refresh();
-    BlockInfo_t blocks[hsv2binImg.width * hsv2binImg.height];
+    BlockInfo_t *blocks =
+        malloc(sizeof(BlockInfo_t) * hsv2binImg.width * hsv2binImg.height);
+    // BlockInfo_t blocks[hsv2binImg.width * hsv2binImg.height];
     uint16_t num_blocks = img_find_connected_components(&hsv2binImg, blocks, 1);
+
+    // // rgb转yuv并根据颜色阈值生成掩码图像
+    // Img_t yuvImg = createEmptyAlignedImg(ROIrgbImg.width, ROIrgbImg.height,
+    //                                      IMG_FMT_YUYV, ALIGNMENT);
+    // rgb565_to_yuv422(&ROIrgbImg, &yuvImg);
+    // Img_t yuv2binImg = createEmptyAlignedImg(yuvImg.width, yuvImg.height,
+    //                                          IMG_FMT_BIN8, ALIGNMENT);
+    // yuv_threshold_segment(&yuvImg, &yuv2binImg, &green_threshold_yuv);
+    // bin_morph_closing(&yuv2binImg, 3);
+    // bin_morph_opening(&yuv2binImg, 3);
+    // LCD_DrawBinaryImage_8Bit(yuv2binImg.img, yuv2binImg.width,
+    //                          yuv2binImg.height, 20, 220);
+    // LCD_Refresh();
+    // BlockInfo_t blocks[yuv2binImg.width * yuv2binImg.height];
+    // uint16_t num_blocks = img_find_connected_components(&yuv2binImg, blocks,
+    // 1);
+
     // 输出结果
     printf("检测到 %d 个色块:\n", num_blocks);
     for (uint16_t i = 0; i < num_blocks; i++) {
@@ -234,50 +250,32 @@ int main(int argc, char *argv[]) {
         printf("  边界框: 位置(%d, %d), 尺寸(%d x %d)\n", block->min_x,
                block->min_y, bbox_width, bbox_height);
         printf("\n");
-        LCD_DrawRect(block->min_x + 20, block->min_y + 300, bbox_width,
+        LCD_DrawRect(block->min_x + 20, block->min_y + 220, bbox_width,
                      bbox_height, RED);
     }
     LCD_Refresh();
 
-    // Img_t rgbImg2 =
-    //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_RGB565, ALIGNMENT);
-    // yuv422_to_rgb565(&yuvImg, &rgbImg2);
-    // LCD_DrawImage(rgbImg2.img, rgbImg2.width, rgbImg2.height, 20, 300);
-    // LCD_Refresh();
+    // BlockInfo_t blockTest =
+    //     restoreOneBlockInfo(&blocks[0], 2, WIDTH, HEIGHT, img_true);
+    BlockInfo_t blockTset[num_blocks];
+    restoreBlocksInfo(blocks, num_blocks, 2, WIDTH, HEIGHT, blockTset,
+                      img_true);
+    // 输出结果
+    printf("检测到 %d 个色块:\n", num_blocks);
+    for (uint16_t i = 0; i < num_blocks; i++) {
+        BlockInfo_t *block = &blockTset[i];
+        uint16_t bbox_width = block->max_x - block->min_x + 1;
+        uint16_t bbox_height = block->max_y - block->min_y + 1;
 
-    // Img_t grayImg =
-    //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8, ALIGNMENT);
-    // rgb565_to_gray(&rgbImg, &grayImg);
-    // // 释放rgb图像
-    // img_free(&rgbImg);
-    // printf("grayImg info:\n img=%p\n stride=%d\n width=%d\n height=%d\n",
-    //        grayImg.img, grayImg.stride, grayImg.width, grayImg.height);
-    // // gray_add_salt_pepper_noise(&grayImg, 0.01, 0.01);
-    // LCD_DrawGrayscaleImageStride(grayImg.img, grayImg.width,
-    // grayImg.height,
-    //                              grayImg.stride, 40, 30);
-    // LCD_Refresh();
-
-    // // Img_t grayImg2 =
-    // //     createEmptyAlignedImg(WIDTH, HEIGHT, IMG_FMT_GRAY8,
-    // ALIGNMENT);
-    // // img_memcpy(&grayImg2, &grayImg, 0);
-    // Img_t grayImg2 = creatRoiImg(&grayImg, 0, 0, WIDTH, HEIGHT,
-    // ALIGNMENT);
-    // // gray_transform_linear(&grayImg2, 220, 50);
-    // gray_transform_log(&grayImg2, 0.3);
-    // LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width,
-    // grayImg2.height,
-    //                              grayImg2.stride, 40, 30);
-    // LCD_Refresh();
-    // // gray_transform_equalizeHist(&grayImg2);
-    // gray_transform_equalizeHist_f(&grayImg2);
-    // LCD_DrawGrayscaleImageStride(grayImg2.img, grayImg2.width,
-    // grayImg2.height,
-    //                              grayImg2.stride, 40, 300);
-    // gray_medianFilter(&grayImg2);
-    // gray_medianFilter_SortNet(&grayImg2);
-    // gray_meanFilter(&grayImg2);
+        printf("色块id %d:\n", block->id);
+        printf("  面积: %d 像素\n", block->area);
+        printf("  中心点: (%d, %d)\n", block->centroid_x, block->centroid_y);
+        printf("  边界框: 位置(%d, %d), 尺寸(%d x %d)\n", block->min_x,
+               block->min_y, bbox_width, bbox_height);
+        printf("\n");
+        LCD_DrawRect(block->min_x + 20, block->min_y + 300, bbox_width,
+                     bbox_height, RED);
+    }
     LCD_Refresh();
 
     // 事件循环

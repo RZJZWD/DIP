@@ -731,6 +731,84 @@ uint16_t img_find_connected_components(const Img_t *maskImg, BlockInfo_t *block,
     }
     return blockNum;
 }
+BlockInfo_t restoreOneBlockInfo(const BlockInfo_t *block, uint8_t scaleFactor,
+                                uint16_t originalWidth, uint16_t originalHeight,
+                                img_bool checkBoundary) {
+    BlockInfo_t restored = *block; // 复制原始结构体
+
+    // 检查输入参数有效性
+    if (scaleFactor < 1) {
+        return restored; // 返回原始数据
+    }
+
+    // 还原边界框坐标
+    restored.min_x = block->min_x * scaleFactor;
+    restored.min_y = block->min_y * scaleFactor;
+    restored.max_x = (block->max_x + 1) * scaleFactor - 1; // 确保边界正确
+    restored.max_y = (block->max_y + 1) * scaleFactor - 1; // 确保边界正确
+
+    // // 扩展半个降采样块
+    // uint8_t expansion = scaleFactor / 2;
+    // if (restored.min_x >= expansion)
+    //     restored.min_x -= expansion;
+    // if (restored.min_y >= expansion)
+    //     restored.min_y -= expansion;
+    // restored.max_x += expansion;
+    // restored.max_y += expansion;
+
+    // 还原质心坐标
+    restored.centroid_x = block->centroid_x * scaleFactor + scaleFactor / 2;
+    restored.centroid_y = block->centroid_y * scaleFactor + scaleFactor / 2;
+
+    // 还原面积 (面积与缩放因子的平方成正比)
+    restored.area = block->area * scaleFactor * scaleFactor;
+
+    // 如果需要，进行边界检查
+    if (checkBoundary) {
+        // 确保不超出原始图像边界
+        if (restored.min_x >= originalWidth)
+            restored.min_x = originalWidth - 1;
+        if (restored.min_y >= originalHeight)
+            restored.min_y = originalHeight - 1;
+        if (restored.max_x >= originalWidth)
+            restored.max_x = originalWidth - 1;
+        if (restored.max_y >= originalHeight)
+            restored.max_y = originalHeight - 1;
+
+        if (restored.centroid_x >= originalWidth)
+            restored.centroid_x = originalWidth - 1;
+        if (restored.centroid_y >= originalHeight)
+            restored.centroid_y = originalHeight - 1;
+
+        // 确保最小坐标不大于最大坐标
+        if (restored.min_x > restored.max_x) {
+            uint16_t temp = restored.min_x;
+            restored.min_x = restored.max_x;
+            restored.max_x = temp;
+        }
+
+        if (restored.min_y > restored.max_y) {
+            uint16_t temp = restored.min_y;
+            restored.min_y = restored.max_y;
+            restored.max_y = temp;
+        }
+    }
+
+    return restored;
+}
+void restoreBlocksInfo(BlockInfo_t *blocks, uint16_t numBlocks,
+                       uint8_t scaleFactor, uint16_t originalWidth,
+                       uint16_t originalHeight, BlockInfo_t *restoredBlocks,
+                       img_bool checkBoundary) {
+    if (blocks == NULL) {
+        return;
+    }
+    for (uint16_t i = 0; i < numBlocks; i++) {
+        restoredBlocks[i] =
+            restoreOneBlockInfo(&blocks[i], scaleFactor, originalWidth,
+                                originalHeight, checkBoundary);
+    }
+}
 /************统计*******************/
 
 /***************算法工具*************** */
@@ -915,4 +993,29 @@ inline uint8_t util_clip_to_8bit(int value) {
 }
 inline uint8_t util_max_8bit(uint8_t a, uint8_t b) { return (a > b) ? a : b; }
 inline uint8_t util_min_8bit(uint8_t a, uint8_t b) { return (a < b) ? a : b; }
+
+inline uint8_t img_match_8bit(uint8_t *img, uint8_t *structElement,
+                              size_t size) {
+    uint8_t match = WHITE_BIN;
+    for (uint16_t i = 0; i < size; i++) {
+        // 任意点与结构元素不匹配
+        if (img[i] != structElement[i]) {
+            match = BLACK_BIN;
+            break;
+        }
+    }
+    return match;
+}
+
+inline uint8_t img_hit_8bit(uint8_t *img, uint8_t *structElement, size_t size) {
+    uint8_t hit = BLACK_BIN;
+    for (uint8_t i = 0; i < size; i++) {
+        // 任意点与结构元素相等
+        if (img[i] == structElement[i]) {
+            hit = WHITE_BIN;
+            break;
+        }
+    }
+    return hit;
+}
 /***************字节处理工具************/
