@@ -5,7 +5,7 @@
 #if defined(PLATFORM_GENERIC)
 #include "generic_algo.h"
 #elif defined(PLATFORM_ARM)
-#include "arm_math_algo.h"
+#include "arm_algo.h"
 #endif
 
 /*****************点运算颜色转换****************/
@@ -22,7 +22,7 @@ img_bool gray_to_rgb565(const Img_t *grayImg, uint16_t *rgb565Array) {
 #if defined(PLATFORM_GENERIC)
     process = G_gray_to_rgb565(grayImg, rgb565Array);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_to_rgb565(grayImg, rgb565Array);
 #endif
 
     return process;
@@ -38,7 +38,7 @@ img_bool rgb565_to_gray(Img_t *rgbImg, Img_t *grayImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_rgb565_to_gray(rgbImg, grayImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_rgb565_to_gray(rgbImg, grayImg);
 #endif
 
     return process;
@@ -55,7 +55,7 @@ img_bool gray_to_bin(Img_t *grayImg, Img_t *binImg, uint8_t threshold,
 #if defined(PLATFORM_GENERIC)
     process = G_gray_to_bin(grayImg, binImg, threshold, isInvert);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_to_bin(grayImg, binImg, threshold, isInvert);
 #endif
 
     return process;
@@ -71,7 +71,7 @@ img_bool rgb565_to_yuv422(Img_t *rgbImg, Img_t *yuvImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_rgb565_to_yuv422(rgbImg, yuvImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_rgb565_to_yuv422(rgbImg, yuvImg);
 #endif
 
     return process;
@@ -88,7 +88,7 @@ img_bool yuv422_to_rgb565(Img_t *yuvImg, Img_t *rgbImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_yuv422_to_rgb565(yuvImg, rgbImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_yuv422_to_rgb565(yuvImg, rgbImg);
 #endif
 
     return process;
@@ -105,7 +105,7 @@ img_bool yuv422_to_gray(Img_t *yuvImg, Img_t *grayImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_yuv422_to_gray(yuvImg, grayImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_yuv422_to_gray(yuvImg, grayImg);
 #endif
 
     return process;
@@ -122,7 +122,7 @@ img_bool rgb565_to_hsv24(Img_t *rgbImg, Img_t *hsvImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_rgb565_to_hsv24(rgbImg, hsvImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_rgb565_to_hsv24(rgbImg, hsvImg);
 #endif
 
     return process;
@@ -159,7 +159,7 @@ img_bool gray_add_salt_pepper_noise(Img_t *grayImg, double salt_prob,
 #if defined(PLATFORM_GENERIC)
     process = G_gray_add_salt_pepper_noise(grayImg, salt_prob, pepper_prob);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_add_salt_pepper_noise(grayImg, salt_prob, pepper_prob);
 #endif
     return process;
 }
@@ -173,7 +173,7 @@ img_bool gray_medianFilter(Img_t *grayImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_gray_medianFilter(grayImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_medianFilter(grayImg);
 #endif
     return process;
 }
@@ -186,7 +186,7 @@ img_bool gray_medianFilter_SortNet(Img_t *grayImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_gray_medianFilter_SortNet(grayImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_medianFilter_SortNet(grayImg);
 #endif
     return process;
 }
@@ -199,7 +199,7 @@ img_bool gray_meanFilter(Img_t *grayImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_gray_meanFilter(grayImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_meanFilter(grayImg);
 #endif
     return process;
 }
@@ -215,7 +215,7 @@ img_bool gray_transform_linear(Img_t *grayImg, uint8_t targetMax,
 #if defined(PLATFORM_GENERIC)
     process = G_gray_transform_linear(grayImg, targetMax, targetMin);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_transform_linear(grayImg, targetMax, targetMin);
 #endif
     return process;
 }
@@ -228,7 +228,7 @@ img_bool gray_transform_log(Img_t *grayImg, double c) {
 #if defined(PLATFORM_GENERIC)
     process = G_gray_transform_log(grayImg, c);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_transform_log(grayImg, c);
 #endif
     return process;
 }
@@ -241,7 +241,7 @@ img_bool gray_transform_equalizeHist(Img_t *grayImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_gray_transform_equalizeHist(grayImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_transform_equalizeHist(grayImg);
 #endif
     return process;
 }
@@ -254,7 +254,7 @@ img_bool gray_transform_equalizeHist_f(Img_t *grayImg) {
 #if defined(PLATFORM_GENERIC)
     process = G_gray_transform_equalizeHist_f(grayImg);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_gray_transform_equalizeHist_f(grayImg);
 #endif
     return process;
 }
@@ -271,7 +271,7 @@ img_bool bin_morph_erosion(Img_t *binImg, uint8_t structElemSize) {
 #if defined(PLATFORM_GENERIC)
     process = G_bin_morph_erosion(binImg, structElemSize);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_bin_morph_erosion(binImg, structElemSize);
 #endif
     return process;
 }
@@ -285,7 +285,7 @@ img_bool bin_morph_dilation(Img_t *binImg, uint8_t structElemSize) {
 #if defined(PLATFORM_GENERIC)
     process = G_bin_morph_dilation(binImg, structElemSize);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_bin_morph_dilation(binImg, structElemSize);
 #endif
     return process;
 }
@@ -323,7 +323,7 @@ img_bool hsv_threshold_segment(Img_t *hsvImg, Img_t *binImg,
 #if defined(PLATFORM_GENERIC)
     process = G_hsv_threshold_segment(hsvImg, binImg, threshold);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_hsv_threshold_segment(hsvImg, binImg, threshold);
 #endif
     return process;
 }
@@ -339,7 +339,7 @@ img_bool yuv_threshold_segment(Img_t *yuvImg, Img_t *binImg,
 #if defined(PLATFORM_GENERIC)
     process = G_yuv_threshold_segment(yuvImg, binImg, threshold);
 #elif defined(PLATFORM_ARM)
-    process =
+    process = ARM_yuv_threshold_segment(yuvImg, binImg, threshold);
 #endif
     return process;
 }

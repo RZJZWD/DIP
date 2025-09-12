@@ -1,8 +1,14 @@
 #include "DIP_utils.h"
+// #include "arm_math.h"
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(PLATFORM_ARM)
+// #include "arm_math.h"
+#include <arm_acle.h>
+#endif
 /***********错误检查与错误信息打印****************/
 
 /**
@@ -959,37 +965,45 @@ inline uint8_t util_rgb_convert_8_to_6(uint8_t value) {
     return (value * 63 + 127) / 255; // 相当于 value * (63.0/255.0) 四舍五入
 }
 inline uint8_t util_clip_to_8bitF(float value) {
-#if defined(PLATFORM_GENERIC)
     float clipped = fmaxf(value, 0.0f); // 下溢裁剪为0
     clipped = fminf(clipped, 255.0f);   // 上溢裁剪为255
     return (uint8_t)(clipped + 0.5f);   // 四舍五入到最近整数
-#elif defined(PLATFORM_ARM)
-    int32_t temp = (int32_t)(value + 0.5f);          // 四舍五入
-    int32_t saturated = __builtin_arm_usat(temp, 8); // 硬件饱和
-    return (uint8_t)saturated;
-#endif
+    // #if defined(PLATFORM_GENERIC)
+    //     float clipped = fmaxf(value, 0.0f); // 下溢裁剪为0
+    //     clipped = fminf(clipped, 255.0f);   // 上溢裁剪为255
+    //     return (uint8_t)(clipped + 0.5f);   // 四舍五入到最近整数
+    // #elif defined(PLATFORM_ARM)
+    //     int32_t temp = (int32_t)(value + 0.5f);          // 四舍五入
+    //     int32_t saturated = __builtin_arm_usat(temp, 8); // 硬件饱和
+    //     return (uint8_t)saturated;
+    // #endif
 }
 inline uint8_t util_clip_to_8bitD(double value) {
-#if defined(PLATFORM_GENERIC)
     float clipped = fmax(value, 0.0f); // 下溢裁剪为0
     clipped = fmin(clipped, 255.0f);   // 上溢裁剪为255
     return (uint8_t)(clipped + 0.5f);  // 四舍五入到最近整数
-#elif defined(PLATFORM_ARM)
-    int32_t temp = (int32_t)(value + 0.5f);          // 四舍五入
-    int32_t saturated = __builtin_arm_usat(temp, 8); // 硬件饱和
-    return (uint8_t)saturated;
-#endif
+    // #if defined(PLATFORM_GENERIC)
+    //     float clipped = fmax(value, 0.0f); // 下溢裁剪为0
+    //     clipped = fmin(clipped, 255.0f);   // 上溢裁剪为255
+    //     return (uint8_t)(clipped + 0.5f);  // 四舍五入到最近整数
+    // #elif defined(PLATFORM_ARM)
+    //     int32_t temp = (int32_t)(value + 0.5f);          // 四舍五入
+    //     int32_t saturated = __builtin_arm_usat(temp, 8); // 硬件饱和
+    //     return (uint8_t)saturated;
+    // #endif
 }
 inline uint8_t util_clip_to_8bit(int value) {
-#if defined(PLATFORM_GENERIC)
     return (uint8_t)(value < 0 ? 0 : (value > 255 ? 255 : value));
-#elif defined(PLATFORM_ARM)
-    // 1. 直接使用int32_t类型（与USAT输入匹配）
-    int32_t temp = (int32_t)value;
-    // 2. 饱和到8位无符号范围（0-255）
-    int32_t saturated = __builtin_arm_usat(temp, 8);
-    return (uint8_t)saturated;
-#endif
+    // #if defined(PLATFORM_GENERIC)
+    //     return (uint8_t)(value < 0 ? 0 : (value > 255 ? 255 : value));
+    // #elif defined(PLATFORM_ARM)
+    //     // 1. 直接使用int32_t类型（与USAT输入匹配）
+    //     int32_t temp = (int32_t)value;
+    //     // 2. 饱和到8位无符号范围（0-255）
+    //     int32_t saturated = __builtin_arm_usat(temp, 8);
+
+    //     return (uint8_t)saturated;
+    // #endif
 }
 inline uint8_t util_max_8bit(uint8_t a, uint8_t b) { return (a > b) ? a : b; }
 inline uint8_t util_min_8bit(uint8_t a, uint8_t b) { return (a < b) ? a : b; }
@@ -1017,5 +1031,12 @@ inline uint8_t img_hit_8bit(uint8_t *img, uint8_t *structElement, size_t size) {
         }
     }
     return hit;
+}
+inline uint16_t img_swap_16bit(uint16_t value) {
+#if defined(PLATFORM_GENERIC)
+    return (value >> 8) | (value << 8);
+#elif defined(PLATFORM_ARM)
+    return __revsh(value);
+#endif
 }
 /***************字节处理工具************/

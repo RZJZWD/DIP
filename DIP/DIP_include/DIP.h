@@ -14,6 +14,7 @@ extern "C" {
  */
 img_bool DIP_Init(void);
 
+// img_bool DIP_process(void);
 #ifdef __cplusplus
 }
 #endif

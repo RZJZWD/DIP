@@ -3,11 +3,19 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
+// 检测平台字节序
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+// 大端模式
+#define PLATFOR_IS_BIG_ENDIAN 1
+#else
+// 小端模式包括STM32等ARM平台
+#define PLATFOR_IS_BIG_ENDIAN 0
+#endif
 #if defined(__arm__) || defined(__aarch64__) || defined(__ARM_ARCH)
 #define PLATFORM_ARM
 #else
 #define PLATFORM_GENERIC
+
 #endif
 
 // 二值颜色
@@ -96,7 +104,7 @@ typedef struct {
 #define SIMD_ALIGNMENT 16
 // #define HW_HAS_FPU
 #else
-#define SIMD_ALIGNMENT 4
+#define SIMD_ALIGNMENT 8
 // #define HW_NO_FPU
 #endif
 #elif defined(PLATFORM_GENERIC)

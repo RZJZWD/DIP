@@ -15,6 +15,12 @@ extern "C" {
 #define IS_ALIGNED(n, align) (((n) & ((align) - 1)) == 0)
 // 检查是否为2的幂次
 #define IS_POWER_OF_TWO(n) ((n & (n - 1)) == 0)
+// 获取rgb565像素，按平台提取，通用平台不需要这个，直接拿大端量就可以了
+#if PLATFOR_IS_BIG_ENDIAN
+#define GET_RGB565_PIXEL(pixel) pixel
+#else
+#define GET_RGB565_PIXEL(pixel) img_swap_16bit(pixel)
+#endif
 // 校验函数错误码
 typedef enum {
     ERR_NO_ERROR = 0,   // 无错误
@@ -422,6 +428,13 @@ uint8_t img_match_8bit(uint8_t *img, uint8_t *structElement, size_t size);
  * @param size 图像和结构元素大小
  */
 uint8_t img_hit_8bit(uint8_t *img, uint8_t *structElement, size_t size);
+
+/**
+ * @brief 字节交换函数（16位）处理大小端问题
+ * @param value 16位数据
+ * @return uint16_t 交换结果
+ */
+uint16_t img_swap_16bit(uint16_t value);
 /***************字节处理工具************/
 
 /***************位图压缩****************/

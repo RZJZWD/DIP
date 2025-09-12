@@ -165,6 +165,39 @@ bool bin8_print_pixels_to_file(const Img_t *hsvImg, const char *filename) {
            (unsigned int)(hsvImg->width * hsvImg->height));
     return true;
 }
+
+uint16_t test[256];
+img_bool DIP_process(void) {
+    memset(test, 0x12, sizeof(test));
+    Img_t testImg = createAlignedImg(test, 16, 16, IMG_FMT_RGB565, ALIGNMENT);
+    Img_t grayImg = createEmptyAlignedImg(testImg.width, testImg.height,
+                                          IMG_FMT_GRAY8, ALIGNMENT);
+    if (!rgb565_to_gray(&testImg, &grayImg)) {
+        return img_false;
+    }
+    // 打印 test 数组
+    printf("rgb array:\n");
+    uint16_t *rgb = testImg.img;
+    for (uint16_t y = 0; y < testImg.height; y++) {
+        for (uint16_t x = 0; x < testImg.width; x++) {
+            uint32_t index = y * (testImg.stride / 2) + x;
+            printf("%-4x ", rgb[index]);
+        }
+        printf("\n");
+    }
+    printf("gray array:\n");
+    uint8_t *gray = grayImg.img;
+    for (uint16_t y = 0; y < grayImg.height; y++) {
+        for (uint16_t x = 0; x < grayImg.width; x++) {
+            uint32_t index = y * grayImg.stride + x;
+            printf("%-4d ", gray[index]);
+        }
+        printf("\n");
+    }
+    img_free(&testImg);
+    img_free(&grayImg);
+    return img_true;
+}
 int main(int argc, char *argv[]) {
     // 初始化480x480的LCD模拟器
     if (!LCD_Init(480, 480, "单片机LCD模拟器")) {
@@ -277,6 +310,8 @@ int main(int argc, char *argv[]) {
                      bbox_height, RED);
     }
     LCD_Refresh();
+
+    // DIP_process();
 
     // 事件循环
     LCD_Event event;
