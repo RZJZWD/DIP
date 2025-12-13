@@ -221,24 +221,38 @@ size_t calculateImgStride(Img_t *img, size_t alignment) {
     return rawStride;
 }
 Img_t createAlignedImg(void *srcData, uint16_t width, uint16_t height,
-                       PixelFormat format, size_t alignment) {
+                       uint8_t scaleFactor, PixelFormat format,
+                       size_t alignment) {
     Img_t img = {0};
-    if (!IS_POWER_OF_TWO(alignment)) {
+    if (!IS_POWER_OF_TWO(alignment) || srcData == NULL) {
         return img;
     }
-    img = createEmptyAlignedImg(width, height, format, alignment);
-    // 检查原图像和img成员变量有没有分配到空间
-    if (srcData == NULL || img.img == NULL) {
+    if (scaleFactor < 1 || width < scaleFactor || height < scaleFactor) {
         return img;
     }
-
     // 使用栈临时变量构建源图像描述（连续存储，无填充）
     Img_t srcImg = {.width = width,
                     .height = height,
                     .format = format,
                     .stride = width * format, // 关键：设置原始步长
                     .img = srcData};
-    img_memcpy(&img, &srcImg, 0);
+
+    if (scaleFactor > 1 && format == IMG_FMT_RGB565) {
+        // 采样缩放系数大于1，且颜色格式为rgb565
+        img = createDownSampleRGB565Img(&srcImg, scaleFactor, alignment);
+        // 检查原图像和img成员变量有没有分配到空间
+        if (img.img == NULL) {
+            return img;
+        }
+    } else {
+        // 采样系数=1，或者颜色格式不为rgb565
+        img = createEmptyAlignedImg(width, height, format, alignment);
+        // 检查原图像和img成员变量有没有分配到空间
+        if (img.img == NULL) {
+            return img;
+        }
+        img_memcpy(&img, &srcImg, 0);
+    }
 
     return img;
 }
@@ -309,8 +323,8 @@ Img_t creatRoiImg(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
     img_memcpy(&RoiImg, &RoiWindow, 0);
     return RoiImg;
 }
-Img_t creatDownSampleRGB565Img(const Img_t *rgbImg, uint8_t scaleFactor,
-                               size_t alignment) {
+Img_t createDownSampleRGB565Img(const Img_t *rgbImg, uint8_t scaleFactor,
+                                size_t alignment) {
     Img_t dst = {0};
     // 检查输入参数有效性
     if (scaleFactor < 1 || rgbImg->width < scaleFactor ||

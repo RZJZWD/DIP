@@ -169,7 +169,8 @@ bool bin8_print_pixels_to_file(const Img_t *hsvImg, const char *filename) {
 uint16_t test[256];
 img_bool DIP_process(void) {
     memset(test, 0x12, sizeof(test));
-    Img_t testImg = createAlignedImg(test, 16, 16, IMG_FMT_RGB565, ALIGNMENT);
+    Img_t testImg =
+        createAlignedImg(test, 16, 16, 1, IMG_FMT_RGB565, ALIGNMENT);
     Img_t grayImg = createEmptyAlignedImg(testImg.width, testImg.height,
                                           IMG_FMT_GRAY8, ALIGNMENT);
     if (!rgb565_to_gray(&testImg, &grayImg)) {
@@ -210,16 +211,17 @@ int main(int argc, char *argv[]) {
     LCD_ClearScreen(WHITE);
     //  绘制文字
     LCD_DrawString(0, 0, "SDL2 LCD Simulator", BLACK, WHITE, FONT_SIZE_16);
-
+    uint8_t scale = 2;
     // 创建rgb图像
-    Img_t rgbImg = createAlignedImg((void *)gImage_RCimg2, WIDTH, HEIGHT,
+    Img_t rgbImg = createAlignedImg((void *)gImage_RCimg2, WIDTH, HEIGHT, 1,
                                     IMG_FMT_RGB565, ALIGNMENT);
     printf("rgbImg info:\n img=%p\n stride=%zu\n width=%d\n height=%d\n",
            rgbImg.img, rgbImg.stride, rgbImg.width, rgbImg.height);
     LCD_DrawImage(rgbImg.img, rgbImg.width, rgbImg.height, 20, 300);
 
     // rgb图像降采样，2倍
-    Img_t downRGB = creatDownSampleRGB565Img(&rgbImg, 2, ALIGNMENT);
+    Img_t downRGB = createAlignedImg((void *)gImage_RCimg2, WIDTH, HEIGHT,
+                                     scale, IMG_FMT_RGB565, ALIGNMENT);
     LCD_DrawImage(downRGB.img, downRGB.width, downRGB.height, 20, 20);
     // img_free(&rgbImg);
     // 裁剪downRGB

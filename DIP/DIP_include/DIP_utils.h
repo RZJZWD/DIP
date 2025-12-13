@@ -78,6 +78,8 @@ void img_free(Img_t *src);
  * @param srcData   图像数组，一般是紧凑图像
  * @param width     图像宽度，严格等于原图宽度
  * @param height    图像高度，严格等于原图宽度
+ * @param scaleFactor
+ * 降采样系数，尺寸缩小到原来的scaleFactor倍，1则不降采样，只支持rgb565
  * @param format    图像颜色格式，目前支持八位灰度GRAY8，十六位真色彩RGB565
  * @param alignment
  * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_type.h
@@ -85,7 +87,8 @@ void img_free(Img_t *src);
  * 返回字节对齐且填充行的图像
  */
 Img_t createAlignedImg(void *srcData, uint16_t width, uint16_t height,
-                       PixelFormat format, size_t alignment);
+                       uint8_t scaleFactor, PixelFormat format,
+                       size_t alignment);
 /**
  * @brief
  * 创建空的字节对齐图像，如果用来转换颜色，图像信息必须与原图的信息完全符合
@@ -127,13 +130,13 @@ Img_t creatRoiImg(const Img_t *src, uint16_t x, uint16_t y, uint16_t width,
 /**
  * @brief 创建RGB565降采样图片，结束时需要调用img_free()
  * @param src 原图
- * @param scaleFactor 降采样系数，尺寸缩小到原来的scaleFactor倍
+ * @param scaleFactor 降采样系数，尺寸缩小到原来的scaleFactor倍，1则不降采样
  * @param alignment
  * 对齐字节数，必须必须是2的幂次，一般默认填入ALIGNMENT，在DIP_type.h，不对齐就选1
  * @return Img_t图像
  */
-Img_t creatDownSampleRGB565Img(const Img_t *rgbImg, uint8_t scaleFactor,
-                               size_t alignment);
+Img_t createDownSampleRGB565Img(const Img_t *rgbImg, uint8_t scaleFactor,
+                                size_t alignment);
 /*************错误信息处理************/
 
 /**
